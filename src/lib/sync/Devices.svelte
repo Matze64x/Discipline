@@ -388,6 +388,7 @@
 	.payload {
 		display: block;
 		overflow-wrap: anywhere;
+		-webkit-user-select: all;
 		user-select: all;
 	}
 	.pairing {

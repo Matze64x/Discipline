@@ -25,10 +25,15 @@ test('add habits, check off and enter amounts by taps', async ({ page }) => {
 	await page.getByRole('button', { name: 'Add a habit' }).tap();
 	const first = page.getByRole('dialog', { name: 'New habit' });
 	await first.getByLabel('Name').fill('Meditate');
+	// (fields stay selectable: text can be picked and edited)
+	expect(await first.getByLabel('Name').evaluate((e) => getComputedStyle(e).webkitUserSelect)).toBe('text');
 	await first.getByRole('button', { name: 'Save' }).tap();
 	await addHabit(page, 'Read', true);
 
 	await page.getByRole('button', { name: 'Today' }).tap();
+	// an app, not a page: no text selection or long-press menu (fields excepted)
+	const selectable = (selector: string) => page.locator(selector).first().evaluate((e) => getComputedStyle(e).webkitUserSelect);
+	expect(await selectable('.name')).toBe('none');
 	// a tap on the mark checks it off; again: unchecks
 	await dayRow(page, 'Meditate').locator('.mark').tap();
 	await expect(dayRow(page, 'Meditate')).toContainText('(done)');

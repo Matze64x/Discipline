@@ -222,6 +222,9 @@
 	}
 	.path,
 	.where code {
+		/* (copyable, unlike the rest of the app) */
+		-webkit-user-select: all;
+		user-select: all;
 		overflow-wrap: anywhere;
 	}
 	.error {
