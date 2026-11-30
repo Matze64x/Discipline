@@ -100,6 +100,21 @@ test('manual updates: a new version waits until Update, then takes over', async 
 	await expect((await openSettings(page)).getByLabel('Manual', { exact: true })).toBeChecked();
 });
 
+test('manual: Update tapped while the server still has the old service worker (just published): it keeps trying', async ({ page }) => {
+	await openPublished(page);
+	const settings = await openSettings(page);
+	await settings.getByText('Manual', { exact: true }).click();
+	// version.json is new at once, sw.js only 5 s later
+	await page.request.get(`${server}/publish/next/lag/5000`);
+	await settings.getByRole('button', { name: 'Check for updates' }).click();
+	await expect(settings).toContainText('New version available.');
+	await page.evaluate(() => Object.assign(window, { beforeUpdate: true }));
+	await settings.getByRole('button', { name: 'Update' }).click();
+	await expect.poll(() => stillOld(page), { timeout: 30_000 }).toBe(false);
+	await waitForApp(page);
+	expect(await runningVersion(page)).toBe('next');
+});
+
 test('automatic: a new version installs in the background and takes over when the app is hidden', async ({ page }) => {
 	await openPublished(page);
 	await publishNext(page);
