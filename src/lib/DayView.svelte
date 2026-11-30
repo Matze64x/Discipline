@@ -289,7 +289,7 @@
 			(dayCell; a weekly or monthly goal: against a day's share of it), and the mark fills once
 			the day is done. A limit's ring is what's left of the allowance: full while nothing is
 			entered, emptier with each amount; never filled (an entry of a yes/no limit is a slip, ✗).
-			Missed or broken (settled, not met): a grey ring, so a limit used up but kept (no arc
+			Missed or broken (settled, not met): a gray ring, so a limit used up but kept (no arc
 			left either) still looks different from a broken one.
 		-->
 		{@const cell = dayCell(workspace.data, habit, date, clock.today)}
@@ -333,7 +333,7 @@
 				</span>
 				{#if daily}
 					{@const marks = dayMarks(workspace.data, habit, week, clock.today)}
-					<!-- each day's ring closes as the mark's does (done: filled, missed: grey) -->
+					<!-- each day's ring closes as the mark's does (done: filled, missed: gray) -->
 					<span class="dots">
 						<span class="visually-hidden">{`Week: ${marks.filter((m) => m === 'done').length} ${limit ? 'kept' : 'done'}, ${marks.filter((m) => m === 'missed').length} ${limit ? 'slipped' : 'missed'}.`}</span>
 						{#each week as day, i (day)}
@@ -452,7 +452,7 @@
 		min-height: 2.75rem;
 	}
 	/* a daily goal's week: each day a ring closing as it fills (ProgressRing): done (filled), missed
-	   or broken (a grey ring), not due (a small dim dot), kept or still open (in the habit's color) */
+	   or broken (a gray ring), not due (a small dim dot), kept or still open (in the habit's color) */
 	.dots {
 		display: flex;
 		align-items: center;

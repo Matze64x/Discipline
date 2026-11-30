@@ -45,8 +45,8 @@
 }
 
 /* a habit's day in the stats (calendar, week dots; lib/stats/cells.ts): done in the accent color
-   (the habit's), partly done lighter (a limit: what's left of its allowance), missed grey, nothing
-   to show yet (a weekly/monthly goal's day without anything, a limit used up but kept) faint grey,
+   (the habit's), partly done lighter (a limit: what's left of its allowance), missed gray, nothing
+   to show yet (a weekly/monthly goal's day without anything, a limit used up but kept) faint gray,
    a day a daily goal doesn't ask for a small dot (nothing before the start or after the end) */
 .cell {
 	border-radius: 2px;

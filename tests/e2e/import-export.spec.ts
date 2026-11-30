@@ -127,7 +127,7 @@ test('clear data: asks first, deletes the habits here, with no undo; not while s
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
 
-	// cancelled: nothing happens
+	// canceled: nothing happens
 	settings = await openSettings(page);
 	await expect(settings.getByRole('button', { name: 'Undo import' })).toBeVisible();
 	await settings.getByRole('button', { name: 'Clear data…' }).click();

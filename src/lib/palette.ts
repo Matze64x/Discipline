@@ -12,7 +12,7 @@ export const HABIT_COLORS: readonly string[] = [
 	'#e63946', // red
 	'#ffbe0b', // yellow
 	'#2a9d8f', // teal
-	'#8d99ae', // grey
+	'#8d99ae', // gray
 ];
 
 /** The first default color no habit uses yet (else the first one) */

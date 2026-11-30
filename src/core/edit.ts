@@ -213,7 +213,7 @@ export function deleteHabit(data: DisciplineData, id: Id): DisciplineData {
 
 /**
  * Moves a habit to just before another one (`before`; null: to the end). Only the moved habit
- * changes: its position becomes the middle between its new neighbours'. When there's no room
+ * changes: its position becomes the middle between its new neighbors'. When there's no room
  * between them (they tie, e.g. two habits added on two devices, or after many moves to the same
  * spot), all habits are numbered anew.
  */

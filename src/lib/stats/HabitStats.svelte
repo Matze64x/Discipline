@@ -118,7 +118,7 @@
 				key: String(w),
 				label: weekdayName(w),
 				value: days ? (done / days) * 100 : 0,
-				// (slips aren't success: grey)
+				// (slips aren't success: gray)
 				tone: limit ? 'weak' : 'full',
 				info: days ? `${weekdayName(w)}: ${done} of ${days} ${limit ? 'slipped' : 'done'}` : `${weekdayName(w)}: –`,
 			};
@@ -151,7 +151,7 @@
 		buckets.map((b, i) => {
 			const met = b.aim === 'build' ? b.target > 0 && b.total >= b.target : b.total <= b.target;
 			const current = b.to >= today;
-			// a limit: kept (full), kept so far (soft), broken (grey: never red, user 2026-11-25; and a red
+			// a limit: kept (full), kept so far (soft), broken (gray: never red, user 2026-11-25; and a red
 			// habit's bars would look the same)
 			const tone = b.aim === 'build' ? (met ? 'full' : current ? 'soft' : 'weak') : !met ? 'weak' : current ? 'soft' : 'full';
 			const name = monthly ? formatMonth(b.from, { year: '2-digit' }) : `Week of ${formatShortDate(b.from)}`;

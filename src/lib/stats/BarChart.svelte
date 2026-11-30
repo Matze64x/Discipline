@@ -9,7 +9,7 @@
 		label: string | null;
 		value: number;
 		target?: number;
-		/** full: in the accent color (e.g. the goal met); soft: lighter (still open); weak: grey (missed, a limit broken) */
+		/** full: in the accent color (e.g. the goal met); soft: lighter (still open); weak: gray (missed, a limit broken) */
 		tone: 'full' | 'soft' | 'weak';
 		info: string;
 	}

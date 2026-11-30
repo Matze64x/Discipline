@@ -62,7 +62,7 @@ test('limits: made in the editor, slips on Today, judged in Stats', async ({ pag
 	await add1.click();
 	await expect(row(page, 'Coffee').locator('.progress')).toHaveText('2 / max 2 cups');
 	await expect(row(page, 'Coffee').locator('.progress')).not.toHaveClass(/over/);
-	// used up but kept: no arc left, yet not grey like a broken one
+	// used up but kept: no arc left, yet not gray like a broken one
 	await expect(row(page, 'Coffee').locator('.mark .arc')).toHaveCount(0);
 	await expect(row(page, 'Coffee').locator('.mark')).not.toHaveClass(/missed/);
 	await add1.click();

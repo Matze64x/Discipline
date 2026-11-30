@@ -50,7 +50,7 @@ export interface Habit {
 	readonly color: string;
 	/**
 	 * Where it's listed: habits are shown by position, then id. Moving a habit changes only its own
-	 * position (to between its new neighbours), so reordering on two devices merges.
+	 * position (to between its new neighbors), so reordering on two devices merges.
 	 */
 	readonly position: number;
 	/** From this day on the habit doesn't count any more and is hidden from daily use (its history stays); null: active */
