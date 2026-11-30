@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { waitForApp, fileAction } from './app';
 import { fileURLToPath } from 'node:url';
 
-const PUBLISHED = 'http://localhost:5298/Discipline/';
+const PUBLISHED = 'http://localhost:5411/Discipline/';
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 
 test('the installed app works offline, with its data', async ({ page, context }) => {
