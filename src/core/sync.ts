@@ -10,6 +10,7 @@ import { deepEqual } from './equal';
 import { byKey, merge, RECORD_KEYS, type MergeResult } from './merge';
 import { FORMAT_VERSION, parseDiscipline, serializeDiscipline } from './format';
 import { EMPTY_DATA, type DisciplineData } from './model';
+import type { SyncFormat } from 'keel/sync/types';
 
 export interface ChangeCounts {
 	readonly added: number;
@@ -77,7 +78,7 @@ export function planImport(working: DisciplineData, theirs: DisciplineData): Imp
 
 /**
  * The data format as sync between devices needs it (keel/sync's `SyncFormat`; kept here, not in
- * `lib/sync.ts`, so Node-side tests can build a `PeerSession` with it). The version is sent in
+ * `lib/sync.ts`, so Node-side tests can build a `PeerSession` with it; only its types come from Keel). The version is sent in
  * `hello`: synced devices must have the same.
  */
 export const syncFormat = {
@@ -90,4 +91,4 @@ export const syncFormat = {
 	},
 	summarize: summarizeChanges,
 	total: totalChanges,
-};
+} satisfies SyncFormat<DisciplineData, ChangeSummary>;
