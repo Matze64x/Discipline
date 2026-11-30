@@ -190,6 +190,52 @@ test('a new goal counts from today; earlier days keep theirs, and say so', async
 	await expect(dayRow(page, 'Run')).toContainText('0 / 3');
 });
 
+test('a new unit converts the amounts so far (entries and goals), or keeps them; undo takes it back', async ({ page }) => {
+	await open(page);
+	await addHabit(page, 'Read', async (dialog) => {
+		await dialog.getByText('Amount', { exact: true }).click();
+		await dialog.getByLabel('Goal', { exact: true }).fill('90');
+		await dialog.getByLabel('Unit').fill('min');
+	});
+	await keys(page, 'g', 't');
+	await dayRow(page, 'Read').locator('.mark').click();
+	const amount = page.getByRole('dialog', { name: /Read/ });
+	await amount.getByLabel('Amount').fill('120');
+	await amount.getByRole('button', { name: 'Save' }).click();
+	await expect(dayRow(page, 'Read')).toContainText('120 / 90 min');
+
+	await keys(page, 'g', 'h');
+	await habitList(page).getByText('Read', { exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit habit' });
+	// an unknown unit keeps the numbers; a known pair suggests its factor
+	await dialog.getByLabel('Unit').fill('pages');
+	await expect(dialog.getByRole('radio', { name: 'Keep' })).toBeChecked();
+	await dialog.getByLabel('Unit').fill('h');
+	await expect(dialog.getByRole('radio', { name: '÷' })).toBeChecked();
+	await expect(dialog.getByLabel('Convert by')).toHaveValue('60');
+	await expect(dialog).toContainText('120 min → 2 h');
+	// the goal field follows (left as it was: the same goal, converted; no new one)
+	await expect(dialog.getByLabel('Goal', { exact: true })).toHaveValue('1.5');
+	await expect(dialog).not.toContainText('Applies to all days.');
+	await dialog.getByRole('radio', { name: 'Keep' }).check();
+	await expect(dialog.getByLabel('Goal', { exact: true })).toHaveValue('90');
+	await dialog.getByRole('radio', { name: '÷' }).check();
+	// the old number typed back is a new goal now (90 h; the habit started today: for all its days)
+	await dialog.getByLabel('Goal', { exact: true }).fill('90');
+	await expect(dialog).toContainText('Applies to all days.');
+	await dialog.getByLabel('Goal', { exact: true }).fill('1.5');
+	await expect(dialog).not.toContainText('Applies to all days.');
+	await expect(dialog).toContainText('Sync your other devices first.');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await keys(page, 'g', 't');
+	await expect(dayRow(page, 'Read')).toContainText('2 / 1.5 h');
+
+	// one undo takes it all back
+	await keys(page, 'Control+z');
+	await expect(dayRow(page, 'Read')).toContainText('120 / 90 min');
+});
+
 test('reorder, archive and delete (with undo), by clicks', async ({ page }) => {
 	await open(page);
 	for (const name of ['A', 'B', 'C']) await addHabit(page, name);

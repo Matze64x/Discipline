@@ -154,6 +154,47 @@ export function updateHabit(data: DisciplineData, id: Id, draft: HabitDraft, goa
 	return replaceHabit(data, index, { ...updated, edited: stamp(old, now) });
 }
 
+/** How the amounts of a habit change with its unit: multiplied or divided by a number (> 0) */
+export interface Conversion {
+	readonly op: '×' | '÷';
+	readonly by: number;
+}
+
+/** An amount converted (rounded to 3 decimals; a positive amount stays positive: at least 0.001) */
+export function convertAmount(value: number, conversion: Conversion): number {
+	if (value === 0) return 0;
+	const converted = roundValue(conversion.op === '×' ? value * conversion.by : value / conversion.by);
+	return Math.max(0.001, converted);
+}
+
+/**
+ * Converts every entry and every goal of an amount habit, e.g. ÷ 60 for minutes that are now hours
+ * (the unit itself is changed by `updateHabit`). Changes nothing for × 1 or ÷ 1.
+ */
+export function convertAmounts(data: DisciplineData, id: Id, conversion: Conversion, now: UtcSeconds): DisciplineData {
+	checkNow(now);
+	if (!(Number.isFinite(conversion.by) && conversion.by > 0)) throw new EditError(`Invalid factor ${conversion.by}`);
+	const index = habitIndex(data, id);
+	const old = data.habits[index]!;
+	if (old.kind !== 'amount') throw new EditError('Only amounts can be converted');
+	if (conversion.by === 1) return data;
+	const entries = data.entries.map((e) => {
+		if (e.habit !== id) return e;
+		const value = convertAmount(e.value, conversion);
+		if (value > MAX_VALUE) throw new EditError('That makes an amount larger than an entry can hold.');
+		return value === e.value ? e : { ...e, value, edited: stamp(e, now) };
+	});
+	const goals = old.goals.map((g) => {
+		const target = convertAmount(g.target, conversion);
+		if (target > MAX_VALUE) throw new EditError('That makes a goal larger than an entry can hold.');
+		return target === g.target ? g : { ...g, target };
+	});
+	const changed = goals.some((g, i) => g !== old.goals[i]);
+	const habits = changed ? data.habits.with(index, { ...old, goals, edited: stamp(old, now) }) : data.habits;
+	if (!changed && entries.every((e, i) => e === data.entries[i])) return data;
+	return { ...data, habits, entries };
+}
+
 /** Archives a habit from a day on (it stops counting then), or makes it active again (null) */
 export function setArchived(data: DisciplineData, id: Id, from: CivilDate | null, now: UtcSeconds): DisciplineData {
 	checkNow(now);

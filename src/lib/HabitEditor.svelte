@@ -1,13 +1,15 @@
 <!--
 	Adds or edits a habit: name, build (at least) or limit (at most), yes/no or amount (the goal's amount and its unit), how often (on
 	which weekdays, or per week or month; a yes/no habit: on how many days), the day it starts, and its color. A changed goal counts from today
-	on; earlier days keep the goal they had. Editing also offers archiving and deleting.
+	on; earlier days keep the goal they had. A changed unit can convert the amounts so far (e.g. min → h: ÷ 60).
+	Editing also offers archiving and deleting.
 -->
 <script lang="ts">
-	import { addHabit, deepEqual, parseValueInput, toDraft, updateHabit, WEEKDAYS, type CivilDate, type Aim, type Goal, type Habit, type HabitKind, type Id, type Weekday } from '../core';
+	import { addHabit, convertAmount, convertAmounts, deepEqual, EditError, parseValueInput, toDraft, updateHabit, WEEKDAYS, type Conversion, type CivilDate, type Aim, type Goal, type Habit, type HabitKind, type Id, type Weekday } from '../core';
 	import { attempt } from './attempt';
 	import { clock } from './clock.svelte';
-	import { formatValue, weekdayName } from './display';
+	import { formatValue, weekdayName, withUnit } from './display';
+	import { conversionBetween } from './units';
 	import { unusedColor } from './palette';
 	import ColorPicker from './ui/ColorPicker.svelte';
 	import DateInput from './ui/DateInput.svelte';
@@ -55,7 +57,8 @@
 	let period = $state<Goal['period']>(initial.goal.period);
 	let days = $state<Weekday[]>(initial.goal.period === 'day' ? [...initial.goal.days] : [...WEEKDAYS]);
 	// a check habit's daily target is always 1 (a limit: 0): nothing to type then
-	let targetText = $state(initial.goal.period === 'day' && initial.kind === 'check' ? '' : formatValue(initial.goal.target));
+	const initialTarget = initial.goal.period === 'day' && initial.kind === 'check' ? '' : formatValue(initial.goal.target);
+	let targetText = $state(initialTarget);
 	let failure = $state<string | null>(null);
 	let saving = false;
 
@@ -72,6 +75,44 @@
 		{ value: 'check', label: 'Yes / no' },
 		{ value: 'amount', label: 'Amount' },
 	] as const;
+
+	/** A new unit for the amounts entered so far: keep their numbers, or convert them */
+	const unitChanged = $derived(original !== null && original.kind === 'amount' && kind === 'amount' && unit.trim() !== original.unit);
+	const CONVERSIONS = [
+		{ value: 'keep', label: 'Keep' },
+		{ value: '×', label: '×' },
+		{ value: '÷', label: '÷' },
+	] as const;
+	let convert = $state<'keep' | Conversion['op']>('keep');
+	let convertText = $state('');
+	// (a known pair suggests its factor: min → h is ÷ 60; other units keep their numbers)
+	$effect(() => {
+		if (!original) return;
+		const known = conversionBetween(original.unit, unit);
+		convert = known?.op ?? 'keep';
+		convertText = known ? formatValue(known.by) : '';
+	});
+	/** The conversion chosen (null: keep the numbers), or a reason why it isn't valid */
+	function conversion(): Conversion | null | string {
+		if (!unitChanged || convert === 'keep') return null;
+		const by = parseValueInput(convertText);
+		return by === null ? 'Enter the number to convert by.' : { op: convert, by };
+	}
+	// the goal field shows the goal in the new unit (480 min → 8 h), unless one was typed anew
+	let targetTyped = false;
+	$effect(() => {
+		const c = conversion();
+		if (targetTyped || !original || original.kind !== 'amount') return;
+		targetText = c && typeof c !== 'string' ? formatValue(convertAmount(initial.goal.target, c)) : initialTarget;
+	});
+	/** The last amount entered, converted, to show what the conversion does */
+	const example = $derived.by(() => {
+		const c = conversion();
+		if (!original || c === null || typeof c === 'string') return null;
+		const last = workspace.data.entries.findLast((e) => e.habit === original.id);
+		const value = last?.value ?? initial.goal.target;
+		return `${withUnit(value, original.unit)} → ${withUnit(convertAmount(value, c), unit.trim())}`;
+	});
 
 	const needsTarget = $derived(!(period === 'day' && kind === 'check'));
 
@@ -93,7 +134,11 @@
 	const goalChanged = $derived.by(() => {
 		if (!original) return false;
 		const g = goal();
-		return typeof g !== 'string' && !deepEqual(g, initial.goal);
+		if (typeof g === 'string') return false;
+		// (converting: the goals so far are converted too, so compare with the converted one)
+		const c = conversion();
+		const before = c && typeof c !== 'string' ? { ...initial.goal, target: convertAmount(initial.goal.target, c) } : initial.goal;
+		return !deepEqual(g, before);
 	});
 	/** Changing the kind, or the goal before the habit has started, applies to all its days */
 	const appliesToAll = $derived(original !== null && (kind !== original.kind || (start !== null && start >= clock.today)));
@@ -112,6 +157,9 @@
 		if (name.trim() === '') return void (failure = 'Enter a name.');
 		if (start === null) return void (failure = 'Enter the day it starts.');
 		if (typeof g === 'string') return void (failure = g);
+		const c = conversion();
+		if (typeof c === 'string') return void (failure = c);
+		// (the goal is in the new unit: converted in its field, or typed anew)
 		const draft = { name, kind, unit, color, start, goal: g };
 		saving = true;
 		let id: Id | null = original?.id ?? null;
@@ -123,7 +171,10 @@
 						// refuses to overwrite what was changed meanwhile in the fields shown here only
 						const latest = d.habits.find((h) => h.id === original.id);
 						const expected = latest && deepEqual(edited(latest), edited(original)) ? latest : original;
-						return updateHabit(d, original.id, draft, clock.today, now, expected);
+						if (!c) return updateHabit(d, original.id, draft, clock.today, now, expected);
+						// the amounts so far (entries and goals) in the new unit, then the rest as usual
+						if (!deepEqual(latest, expected)) throw new EditError('The habit was changed meanwhile (by a sync?)');
+						return updateHabit(convertAmounts(d, original.id, c, now), original.id, draft, clock.today, now);
 					});
 				else
 					await workspace.edit(`Add “${name.trim()}”`, (d, now) => {
@@ -159,7 +210,7 @@
 			{#if kind === 'amount'}
 				<!-- the goal's amount, then its unit: "30 min", how often follows below -->
 				<div class="amount">
-					<input class="target" type="text" inputmode="decimal" autocomplete="off" aria-label={aim === 'build' ? 'Goal' : 'At most'} placeholder={aim === 'build' ? 'Goal' : 'At most'} bind:value={targetText} />
+					<input class="target" type="text" inputmode="decimal" autocomplete="off" aria-label={aim === 'build' ? 'Goal' : 'At most'} placeholder={aim === 'build' ? 'Goal' : 'At most'} bind:value={targetText} oninput={() => (targetTyped = true)} />
 					<input class="unit" type="text" autocomplete="off" aria-label="Unit" placeholder="Unit (optional)" bind:value={unit} />
 				</div>
 			{/if}
@@ -179,6 +230,16 @@
 			<div class="row">
 				<input id="habit-days" class="target" type="text" inputmode="numeric" autocomplete="off" bind:value={targetText} />
 			</div>
+		{/if}
+		{#if unitChanged}
+			<span class="label">Amounts so far</span>
+			<div class="row">
+				<Segmented bind:value={convert} options={CONVERSIONS} label="Amounts so far" />
+				{#if convert !== 'keep'}<input class="factor" type="text" inputmode="decimal" autocomplete="off" aria-label="Convert by" bind:value={convertText} />{/if}
+				{#if example}<span class="muted note">{example}</span>{/if}
+			</div>
+			<!-- (the conversion is an edit like others: what another device enters before syncing keeps its numbers) -->
+			{#if convert !== 'keep'}<p class="muted note">Sync your other devices first.</p>{/if}
 		{/if}
 		{#if original && (goalChanged || kind !== original.kind)}<p class="muted note">{appliesToAll ? 'Applies to all days.' : 'The new goal counts from today on.'}</p>{/if}
 
@@ -233,6 +294,9 @@
 	}
 	.target {
 		width: 7rem;
+	}
+	.factor {
+		width: 5rem;
 	}
 	/* one row, also on a phone */
 	.days {

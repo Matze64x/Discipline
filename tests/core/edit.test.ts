@@ -6,6 +6,8 @@ import {
 	cleanText,
 	compareEntries,
 	compareHabits,
+	convertAmount,
+	convertAmounts,
 	deleteHabit,
 	EditError,
 	EMPTY_DATA,
@@ -293,6 +295,42 @@ describe('entries', () => {
 	it('rounds typed amounts to what an entry holds', () => {
 		expect(roundValue(1.0005)).toBe(1.001);
 		expect(roundValue(0.1 + 0.2)).toBe(0.3);
+	});
+});
+
+describe('converting amounts (a new unit)', () => {
+	it('converts every entry and goal of the habit, nothing else', () => {
+		const { data, read, run } = withHabits();
+		let d = updateHabit(data, read, { ...READ, goal: { ...READ.goal, target: 45 } }, TODAY, T1);
+		d = setEntry(d, read, day('2026-11-20'), 120, T1);
+		d = setEntry(d, read, day('2026-11-21'), 1, T1);
+		d = setEntry(d, run, day('2026-11-21'), 1, T1);
+		const converted = convertAmounts(d, read, { op: '÷', by: 60 }, T2);
+		expectValid(converted);
+		expect(habit(converted, read).goals.map((g) => g.target)).toEqual([0.5, 0.75]);
+		expect(entryOn(converted, read, day('2026-11-20'))).toEqual({ habit: read, date: '2026-11-20', value: 2, edited: T2 });
+		// (1 min: 0.017 h, rounded to 3 decimals)
+		expect(entryOn(converted, read, day('2026-11-21'))?.value).toBe(0.017);
+		expect(entryOn(converted, run, day('2026-11-21'))).toBe(entryOn(d, run, day('2026-11-21')));
+		expect(habit(converted, read).edited).toBe(T2);
+		// and back: × 60
+		expect(entryOn(convertAmounts(converted, read, { op: '×', by: 60 }, T2), read, day('2026-11-20'))?.value).toBe(120);
+	});
+
+	it('keeps a positive amount positive, and a limit of 0 at 0', () => {
+		expect(convertAmount(0.001, { op: '÷', by: 1000 })).toBe(0.001);
+		expect(convertAmount(0, { op: '×', by: 60 })).toBe(0);
+		expect(convertAmount(2.5, { op: '×', by: 1000 })).toBe(2500);
+	});
+
+	it('changes nothing by 1, and refuses bad factors, check habits and amounts too large', () => {
+		const { data, read, run } = withHabits();
+		expect(convertAmounts(data, read, { op: '×', by: 1 }, T2)).toBe(data);
+		expect(() => convertAmounts(data, read, { op: '×', by: 0 }, T2)).toThrow(EditError);
+		expect(() => convertAmounts(data, read, { op: '÷', by: Number.NaN }, T2)).toThrow(EditError);
+		expect(() => convertAmounts(data, run, { op: '×', by: 2 }, T2)).toThrow(EditError);
+		const big = setEntry(data, read, day('2026-11-20'), 500_000, T1);
+		expect(() => convertAmounts(big, read, { op: '×', by: 1e9 }, T2)).toThrow(EditError);
 	});
 });
 
