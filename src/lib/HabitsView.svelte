@@ -6,12 +6,10 @@
 -->
 <script lang="ts">
 	import { addDays, deleteHabit, latestGoal, moveHabit, setArchived, type Habit, type Id } from '../core';
-	import { attempt } from './attempt';
+	import { attempt, shortcuts, showError } from 'keel/ui';
 	import { clock } from './clock.svelte';
 	import { describeGoal } from './display';
 	import HabitEditor from './HabitEditor.svelte';
-	import { showError } from './notices.svelte';
-	import { shortcuts } from './shortcuts.svelte';
 	import SelectableList from './ui/SelectableList.svelte';
 	import type { Workspace } from './workspace.svelte';
 

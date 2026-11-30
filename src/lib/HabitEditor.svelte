@@ -6,15 +6,13 @@
 -->
 <script lang="ts">
 	import { addHabit, convertAmount, convertAmounts, deepEqual, EditError, parseValueInput, toDraft, updateHabit, WEEKDAYS, type Conversion, type CivilDate, type Aim, type Goal, type Habit, type HabitKind, type Id, type Weekday } from '../core';
-	import { attempt } from './attempt';
+	import { attempt, Modal, Segmented } from 'keel/ui';
 	import { clock } from './clock.svelte';
 	import { formatValue, weekdayName, withUnit } from './display';
 	import { conversionBetween } from './units';
-	import { unusedColor } from './palette';
+	import { accentStyle, unusedColor } from './palette';
 	import ColorPicker from './ui/ColorPicker.svelte';
 	import DateInput from './ui/DateInput.svelte';
-	import Modal from './ui/Modal.svelte';
-	import Segmented from './ui/Segmented.svelte';
 	import type { Workspace } from './workspace.svelte';
 
 	let {
@@ -190,7 +188,7 @@
 </script>
 
 <!-- (in the habit's color, as it's being picked) -->
-<Modal title={original ? 'Edit habit' : 'New habit'} color={/^#[0-9a-f]{6}$/i.test(color) ? color : null} {onclose}>
+<Modal title={original ? 'Edit habit' : 'New habit'} style={/^#[0-9a-f]{6}$/i.test(color) ? accentStyle(color) : undefined} {onclose}>
 	<form
 		onsubmit={(e) => {
 			e.preventDefault();

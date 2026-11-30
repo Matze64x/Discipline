@@ -3,9 +3,8 @@
  * amount. Each goes through `workspace.edit` (undoable) and shows a failure instead of throwing.
  */
 import { addToEntry, remainingOf, setEntry, toggleCheck, type CivilDate, type Habit, type Progress } from '../core';
-import { attempt } from './attempt';
+import { attempt, showError } from 'keel/ui';
 import { formatValue } from './display';
-import { showError } from './notices.svelte';
 import type { Workspace } from './workspace.svelte';
 
 /** Checks a check habit off on a day, or unchecks it (`done`: whether it's checked off now) */

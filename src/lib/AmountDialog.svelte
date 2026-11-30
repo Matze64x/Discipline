@@ -6,7 +6,8 @@
 <script lang="ts">
 	import { parseValueInput, type CivilDate, type Habit, type Progress } from '../core';
 	import { formatDate, formatValue, withUnit } from './display';
-	import Modal from './ui/Modal.svelte';
+	import { accentStyle } from './palette';
+	import { Modal } from 'keel/ui';
 
 	let {
 		habit,
@@ -56,7 +57,7 @@
 	}
 </script>
 
-<Modal title={`${habit.name}, ${formatDate(date)}`} color={habit.color} {onclose}>
+<Modal title={`${habit.name}, ${formatDate(date)}`} style={accentStyle(habit.color)} {onclose}>
 	<form
 		onsubmit={(e) => {
 			e.preventDefault();

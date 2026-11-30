@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ChangeCounts, ConflictReason, DisciplineData, ImportWarning, MergeResult } from '../core';
 	import { formatDate, plural } from './display';
-	import Modal from './ui/Modal.svelte';
+	import { Modal } from 'keel/ui';
 	import type { ImportCandidate } from './workspace.svelte';
 
 	let { candidate, onapply, onclose }: { candidate: ImportCandidate; onapply: () => void; onclose: () => void } = $props();

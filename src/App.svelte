@@ -2,13 +2,9 @@
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
-	import { touchFirst } from './lib/pointer';
-	import { errorMessage } from './lib/errors';
+	import { displayKeys, errorMessage, notices, ShortcutHelp, shortcuts, touchFirst } from 'keel/ui';
 	import ImportDialog from './lib/ImportDialog.svelte';
-	import { notices } from './lib/notices.svelte';
 	import SettingsDialog from './lib/SettingsDialog.svelte';
-	import { displayKeys, shortcuts } from './lib/shortcuts.svelte';
-	import ShortcutHelp from './lib/ui/ShortcutHelp.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
 	import { DesktopSync } from './lib/sync/desktop-sync.svelte';
 	import SyncSwitch from './lib/sync/SyncSwitch.svelte';

@@ -12,7 +12,7 @@
 -->
 <script lang="ts" generics="T, K extends string">
 	import { tick, untrack, type Snippet } from 'svelte';
-	import { shortcuts } from '../shortcuts.svelte';
+	import { shortcuts } from 'keel/ui';
 
 	let {
 		items,
