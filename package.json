@@ -10,9 +10,9 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.core.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "sh scripts/test-e2e.sh && npm run test:phone-sync",
+    "test:e2e": "keel-test-e2e DISCIPLINE && npm run test:phone-sync",
     "test:firefox": "playwright test --project=firefox",
-    "test:webkit": "sh scripts/test-e2e.sh --project=iphone",
+    "test:webkit": "keel-test-e2e DISCIPLINE --project=iphone",
     "test:all": "npm run check && npm test && npm run test:e2e",
     "tauri": "tauri",
     "test:phone-sync": "playwright test --project=firefox phone-sync"
@@ -35,6 +35,6 @@
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "idb-keyval": "^6.3.0",
     "jsqr": "^1.4.0",
-    "keel": "github:Matze64x/Keel#da64c272b0ba735da3bb0fefdf41b433d9286933"
+    "keel": "github:Matze64x/Keel#f5a06b70babad0bc8f00c4951732d1e81289325b"
   }
 }

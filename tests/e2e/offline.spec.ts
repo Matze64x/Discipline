@@ -1,9 +1,13 @@
-/** The build exactly as published on GitHub Pages (below /Discipline/), see playwright.config.ts. */
+/** The build exactly as published on GitHub Pages (below /Discipline/), see Keel's e2eConfig. */
 import { expect, test } from '@playwright/test';
+import { e2eUrls } from 'keel/test/playwright';
 import { waitForApp, fileAction } from './app';
 import { fileURLToPath } from 'node:url';
 
-const PUBLISHED = 'http://localhost:5411/Discipline/';
+/** The published build's address (Keel's config) */
+let PUBLISHED = '';
+// (Playwright requires the first argument destructured: `{}`, not `_`)
+test.beforeEach(({}, testInfo) => void (PUBLISHED = e2eUrls(testInfo).published));
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 
 test('the installed app works offline, with its data', async ({ page, context }) => {
