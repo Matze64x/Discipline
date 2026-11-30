@@ -20,8 +20,7 @@
 	} from '../../core';
 	import { clock } from '../clock.svelte';
 	import { describeGoal, formatMonth, formatShortDate } from '../display';
-	import { shortcuts } from 'keel/ui';
-	import SelectableList from '../ui/SelectableList.svelte';
+	import { SelectableList, shortcuts } from 'keel/ui';
 	import type { Workspace } from '../workspace.svelte';
 	import { accentStyle } from '../palette';
 	import HabitStats from './HabitStats.svelte';

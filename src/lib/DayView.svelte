@@ -45,9 +45,8 @@
 	import { settings } from './settings.svelte';
 	import { addToDay, canComplete, completeDay, setDay, toggleDay } from './entry-actions';
 	import { swipe } from './ui/swipe';
-	import { shortcuts, touchFirst } from 'keel/ui';
+	import { SelectableList, shortcuts, touchFirst } from 'keel/ui';
 	import { describeCell } from './stats/cells';
-	import SelectableList from './ui/SelectableList.svelte';
 	import type { Workspace } from './workspace.svelte';
 
 	let {

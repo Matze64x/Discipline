@@ -1,10 +1,12 @@
 import { mount } from 'svelte';
+import 'keel/ui/base.css';
+import 'keel/ui/mobile-first.css';
 import './app.css';
+import { preventPinchZoom } from 'keel/ui';
 import App from './App.svelte';
 
-// no zooming, like an app (user 2026-11-25): iOS Safari ignores the viewport's user-scalable=no and
-// starts a pinch with this event (double-tap zoom is off via `touch-action` in app.css)
-document.addEventListener('gesturestart', (e) => e.preventDefault());
+// no zooming, like an app (user 2026-11-25): iOS Safari ignores the viewport's user-scalable=no
+preventPinchZoom();
 
 // (the installed web app's service worker is registered by `updates.svelte.ts`, started in App)
 mount(App, { target: document.getElementById('app')! });

@@ -6,11 +6,10 @@
 -->
 <script lang="ts">
 	import { addDays, deleteHabit, latestGoal, moveHabit, setArchived, type Habit, type Id } from '../core';
-	import { attempt, shortcuts, showError } from 'keel/ui';
+	import { attempt, SelectableList, shortcuts, showError } from 'keel/ui';
 	import { clock } from './clock.svelte';
 	import { describeGoal } from './display';
 	import HabitEditor from './HabitEditor.svelte';
-	import SelectableList from './ui/SelectableList.svelte';
 	import type { Workspace } from './workspace.svelte';
 
 	let { workspace, active, notify }: { workspace: Workspace; active: boolean; notify: (text: string, undo?: boolean) => void } = $props();
