@@ -1,14 +1,19 @@
 /**
  * The desktop app's syncing screens and wiring, in a normal browser against a fake Tauri backend
  * (like `desktop.spec.ts`): the endpoint's commands and events are faked, and a phone's side of
- * the sync runs here in the test (`core/peer-sync.ts`), connected through the fake's `sync_send`
+ * the sync runs here in the test (keel/sync's `PeerSession`), connected through the fake's `sync_send`
  * command and `sync-message` events.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { waitForApp, fileAction } from './app';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { addHabit, EMPTY_DATA, PeerSession, type DisciplineData, type CivilDate, type HabitDraft, type DeviceInfo, type StoredBase, type SyncMessage, type UtcSeconds } from '../../src/core';
+import { runnerImport } from 'vite';
+import type { DeviceInfo, PeerSession as Session, StoredBase, SyncMessage } from 'keel/sync/core';
+import { addHabit, EMPTY_DATA, syncFormat, type DisciplineData, type CivilDate, type HabitDraft, type ChangeSummary, type UtcSeconds } from '../../src/core';
+
+// (keel/sync is TypeScript in node_modules: Node loads it only through Vite)
+const { PeerSession } = (await runnerImport<typeof import('keel/sync/core')>('keel/sync/core')).module;
 const habits = (page: Page) => page.getByRole('listbox', { name: 'Habits', exact: true }).getByRole('option');
 
 /** A habit added by another device (core edit, as that device would) */
@@ -121,14 +126,16 @@ const fake = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((wind
 /** Another device (a phone, or a PC that merges): its side of the sync with an in-memory store */
 class Phone {
 	working: DisciplineData = EMPTY_DATA;
-	bases = new Map<string, StoredBase>();
-	session: PeerSession;
+	bases = new Map<string, StoredBase<DisciplineData>>();
+	session: Session<DisciplineData, ChangeSummary>;
 	errors: string[] = [];
 	/** Messages to the PC go one after the other (separate page calls could overtake each other) */
 	#chain: Promise<unknown> = Promise.resolve();
 
 	constructor(page: Page, conn: number, self: DeviceInfo = { id: PHONE_ID, name: 'My iPhone', kind: 'phone' }) {
 		this.session = new PeerSession({
+			format: syncFormat,
+			appName: 'Discipline',
 			self,
 			merger: self.kind === 'pc',
 			peerId: PC_ID,

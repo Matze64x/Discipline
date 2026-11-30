@@ -6,7 +6,8 @@
  * The storage keys and names are LITERAL: they're on the user's devices, so they never change.
  */
 import { Workspace as KeelWorkspace, type ImportCandidate as KeelImportCandidate } from 'keel/workspace';
-import { EMPTY_DATA, hashText, nowUtcSeconds, parseDiscipline, planImport, serializeDiscipline, type DisciplineData, type ImportPlan, type UtcSeconds } from '../core';
+import { EMPTY_DATA, nowUtcSeconds, parseDiscipline, planImport, serializeDiscipline, type DisciplineData, type ImportPlan, type UtcSeconds } from '../core';
+import { hashText } from 'keel/sync';
 import { files } from './desktop';
 import { settings } from './settings.svelte';
 

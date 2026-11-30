@@ -1,7 +1,7 @@
 /**
  * The phone side end to end, over a real WebRTC connection: the desktop app's endpoint runs as a
  * test program (`src-tauri/examples/sync_endpoint.rs`, built with `cargo build --example
- * sync_endpoint`), the PC's side of the sync runs here in the test (`core/peer-sync.ts` is plain
+ * sync_endpoint`), the PC's side of the sync runs here in the test (keel/sync's `PeerSession` is plain
  * TypeScript), and the browser is the phone: it pairs through Settings and syncs.
  * Firefox on the host only (`npm run test:phone-sync`): the other tests run in Docker, where the
  * endpoint program can't run. Skipped if the program isn't built (e.g. in CI, which doesn't build
@@ -15,7 +15,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { addHabit, parseDiscipline, PeerSession, type DisciplineData, type CivilDate, type HabitDraft, type StoredBase, type SyncMessage, type UtcSeconds } from '../../src/core';
+import { runnerImport } from 'vite';
+import type { PeerSession as Session, StoredBase, SyncMessage } from 'keel/sync/core';
+import { addHabit, parseDiscipline, syncFormat, type DisciplineData, type CivilDate, type HabitDraft, type ChangeSummary, type UtcSeconds } from '../../src/core';
+
+// (keel/sync is TypeScript in node_modules: Node loads it only through Vite)
+const { PeerSession } = (await runnerImport<typeof import('keel/sync/core')>('keel/sync/core')).module;
 const habits = (page: Page) => page.getByRole('listbox', { name: 'Habits', exact: true }).getByRole('option');
 
 /** A habit added by another device (core edit, as that device would) */
@@ -29,8 +34,8 @@ class Pc {
 	readonly process: ChildProcessWithoutNullStreams;
 	readonly code: Promise<string>;
 	working: DisciplineData;
-	readonly bases = new Map<string, StoredBase>();
-	readonly sessions = new Map<number, PeerSession>();
+	readonly bases = new Map<string, StoredBase<DisciplineData>>();
+	readonly sessions = new Map<number, Session<DisciplineData, ChangeSummary>>();
 	readonly paired: string[] = [];
 	readonly errors: string[] = [];
 	readonly dir = mkdtempSync(join(tmpdir(), 'discipline-e2e-'));
@@ -61,7 +66,7 @@ class Pc {
 	#connected(conn: number, phoneId: string) {
 		const store = {
 			current: () => this.working,
-			transact: async <T,>(peer: string, change: (w: DisciplineData, b: StoredBase | null) => { working: DisciplineData; base: StoredBase | null; value: T }) => {
+			transact: async <T,>(peer: string, change: (w: DisciplineData, b: StoredBase<DisciplineData> | null) => { working: DisciplineData; base: StoredBase<DisciplineData> | null; value: T }) => {
 				const before = this.working;
 				const r = change(this.working, this.bases.get(peer) ?? null);
 				this.working = r.working;
@@ -71,6 +76,8 @@ class Pc {
 			},
 		};
 		const session = new PeerSession({
+			format: syncFormat,
+			appName: 'Discipline',
 			self: { id: this.pcId, name: 'Test PC', kind: 'pc' },
 			merger: true,
 			store,

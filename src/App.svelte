@@ -6,11 +6,9 @@
 	import ImportDialog from './lib/ImportDialog.svelte';
 	import SettingsDialog from './lib/SettingsDialog.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
-	import { DesktopSync } from './lib/sync/desktop-sync.svelte';
-	import SyncSwitch from './lib/sync/SyncSwitch.svelte';
-	import { SyncManager } from './lib/sync/manager.svelte';
-	import { PhoneSync } from './lib/sync/phone-sync.svelte';
-	import { setPreferences, type SyncReport } from './core';
+	import { SyncManager, SyncSwitch } from 'keel/sync';
+	import { makeSync, SYNC_NAMES } from './lib/sync';
+	import { setPreferences, syncFormat } from './core';
 	import { clock } from './lib/clock.svelte';
 	import { forgetOldPreferences, oldPreferences, settings } from './lib/settings.svelte';
 	import { updates } from './lib/updates.svelte';
@@ -31,25 +29,11 @@
 
 	const workspace = new Workspace();
 
-	/** What a sync brought in, e.g. "Synced with Desktop. Entries: 3 added, 1 changed." */
-	function reportSync(report: SyncReport) {
-		const kinds = [
-			['habits', 'Habits'],
-			['entries', 'Entries'],
-		] as const;
-		const lines = kinds.flatMap(([kind, label]) => {
-			const c = report.changes[kind];
-			const counts = [c.added && `${c.added} added`, c.changed && `${c.changed} changed`, c.deleted && `${c.deleted} removed`].filter(Boolean);
-			return counts.length ? [`${label}: ${counts.join(', ')}.`] : [];
-		});
-		if (report.changes.preferences) lines.push('Day and week start changed.');
-		notices.info(`Synced with ${report.peer.name}. ${lines.join(' ')}`);
-	}
-	const sync = workspace.isDesktop ? new DesktopSync(workspace, reportSync) : new PhoneSync(workspace, reportSync);
+	const sync = makeSync(workspace);
 
 	// end-to-end tests reach the app and drive the sync through this (dev builds only; removed from
 	// production builds)
-	if (import.meta.env.DEV) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync } });
+	if (import.meta.env.DEV) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES } });
 	let loadError = $state<string | null>(null);
 	$effect(() => {
 		const stop = workspace

@@ -7,6 +7,5 @@ export * from './ids';
 export * from './model';
 export * from './merge';
 export * from './sync';
-export * from './peer-sync';
 export * from './progress';
 export * from './stats';

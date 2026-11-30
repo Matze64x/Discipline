@@ -52,15 +52,14 @@ async function connect(a: Device, b: Device) {
 		await self.page.evaluate(
 			({ self, peer }) => {
 				const w = window as never as {
-					__disciplineTest: { workspace: unknown; SyncManager: new (...args: unknown[]) => { attach(c: unknown, phone: boolean): { receive(t: string): void; closed(): void } }; notices: { info(t: string): void } };
+					__disciplineTest: { workspace: unknown; format: unknown; names: unknown; SyncManager: new (...args: unknown[]) => { attach(c: unknown, phone: boolean): { receive(t: string): void; closed(): void } }; notices: { info(t: string): void } };
 					__receive?: Record<string, (t: string) => void>;
 					__inbox?: Record<string, string[]>;
 					__managers?: unknown[];
 				} & Record<string, (t: string) => Promise<void>>;
-				const { workspace, SyncManager, notices } = w.__disciplineTest;
-				const manager = new SyncManager(workspace, () => ({ id: self.id, name: self.id, kind: self.kind }), (r: { peer: { name: string } }) =>
-					notices.info(`Synced with ${r.peer.name}.`),
-				);
+				const { workspace, format, names, SyncManager, notices } = w.__disciplineTest;
+				const report = (r: { peer: { name: string } }) => notices.info(`Synced with ${r.peer.name}.`);
+				const manager = new SyncManager({ workspace, format, names, report }, () => ({ id: self.id, name: self.id, kind: self.kind }));
 				// messages are passed on one after the other, in order
 				let chain = Promise.resolve();
 				const connection = {
