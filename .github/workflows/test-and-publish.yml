@@ -1,6 +1,9 @@
-# Tests the app on pushes to master and publishes it to GitHub Pages if the tests pass.
-# Free for public repositories. Can also be started by hand in the Actions tab.
+# Tests the app on pushes to master and publishes it to GitHub Pages if the tests pass (Keel's
+# app-test-and-publish.yml: checks, unit and browser tests, the desktop app's Rust tests; only the web
+# app's tests gate publishing). Can also be started by hand in the Actions tab.
 # One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+# The Keel commit here must be the one package.json pins (the workflow runs keel-test-e2e from
+# node_modules); the full 40-character hash (GitHub doesn't resolve a short one).
 name: Test and publish
 
 on:
@@ -13,69 +16,12 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
-
 jobs:
-  web:
-    name: Checks, unit and browser tests
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      # Firefox and WebKit (as on the iPhone) in Playwright's Docker image, exactly as run locally
-      # (npm run test:e2e); also builds the app as published (dist-pages) and tests that build
-      - run: npx keel-test-e2e DISCIPLINE
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-results
-          path: tests/e2e-results/
-          retention-days: 7
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist-pages
-
-  desktop:
-    name: Desktop app (Rust tests)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      # from https://v2.tauri.app/start/prerequisites/ (Debian/Ubuntu)
-      - name: Install Tauri's system libraries
-        run: >-
-          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file
-          libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      # the Rust build embeds the built web app
-      - run: npm ci && npm run build
-      - run: cargo test
-        working-directory: src-tauri
-      - run: cargo clippy --all-targets -- -D warnings
-        working-directory: src-tauri
-
-  # only the web app's tests gate publishing: a desktop (Rust) problem shouldn't keep fixes from the phone
-  publish:
-    name: Publish to GitHub Pages
-    needs: web
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
+  app:
+    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@e5ec643daed92176ac031f139f4d3fc43f7fbab4
+    with:
+      env-prefix: DISCIPLINE
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v5
