@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileAction, openSettings, waitForApp } from './app';
+import { hashText } from '../../src/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -207,4 +208,67 @@ test('stored data the app can no longer read (an old format) can be cleared to s
 	await importFile(page, FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
+});
+
+/** The browser storage's keys and values (idb-keyval's default store), or puts `values` in first */
+function keyval(page: Page, values: Record<string, unknown> = {}) {
+	return page.evaluate(async (values) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('keyval-store');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const transaction = db.transaction('keyval', 'readwrite');
+		const store = transaction.objectStore('keyval');
+		for (const [key, value] of Object.entries(values)) store.put(value, key);
+		const all: Record<string, unknown> = {};
+		await new Promise<void>((resolve) => {
+			const cursor = store.openCursor();
+			cursor.onsuccess = () => {
+				if (!cursor.result) return resolve();
+				all[String(cursor.result.key)] = cursor.result.value;
+				cursor.result.continue();
+			};
+		});
+		// (written for sure before the page reloads)
+		await new Promise((resolve) => (transaction.oncomplete = resolve));
+		db.close();
+		return all;
+	}, values);
+}
+
+// The keys are on the users' devices, written by every earlier version: a typo in the app's storage
+// options would lose (or not clear) them
+test('the stored data loads from its literal keys, and clearing forgets only Discipline’s bases', async ({ page }) => {
+	await page.goto('/');
+	await expect(noHabits(page)).toBeVisible();
+	const working = fixtureText();
+	const before = working.replace('"name": "Run"', '"name": "Jog"');
+	expect(before).not.toBe(working);
+	const base = { text: working, hash: hashText(working), previous: null };
+	await keyval(page, {
+		'discipline-workspace-v1': { current: { working, fileName: 'old.json' }, beforeImport: { working: before, fileName: null }, revision: 7 },
+		'discipline-base-v1:1234': base,
+		// another app on the same origin
+		'cashguard-base-v1:1234': base,
+	});
+	await page.reload();
+	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
+	const settings = await openSettings(page);
+	await expect(settings).toContainText('Last file: old.json');
+	await expect(settings.getByRole('button', { name: 'Undo import' })).toBeVisible();
+	// the base is read (via the dev-only hook, see App.svelte): sync without it would bring back what other devices deleted
+	const readBase = await page.evaluate(() => {
+		const { workspace } = (window as unknown as { __disciplineTest: { workspace: { transact(peer: string, change: (w: unknown, b: { hash: string } | null) => unknown): Promise<string | null> } } }).__disciplineTest;
+		return workspace.transact('1234', (working, base) => ({ working, base, value: base?.hash ?? null }));
+	});
+	expect(readBase).toBe(base.hash);
+
+	await settings.getByRole('button', { name: 'Clear data…' }).click();
+	await page.getByRole('dialog', { name: 'Clear data?' }).getByRole('button', { name: 'Clear data' }).click();
+	await expect(noHabits(page)).toBeVisible();
+	const stored = await keyval(page);
+	expect(stored['discipline-workspace-v1']).toMatchObject({ beforeImport: null, revision: 8 });
+	expect(stored).not.toHaveProperty(['discipline-base-v1:1234']);
+	expect(stored).toHaveProperty(['cashguard-base-v1:1234']);
 });
