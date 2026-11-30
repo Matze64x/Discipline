@@ -19,7 +19,7 @@ tauri-plugin-dialog = "2"
 # (generate_context! needs it directly once tauri.conf.json has `plugins`)
 serde_json = "1"
 # the desktop shell and sync's Rust side (pinned like package.json's keel: bump both together)
-keel = { git = "https://github.com/Matze64x/Keel", rev = "534f8a7582616c55cc9812c3640b8ed806051e13", features = ["sync", "updater"] }
+keel = { git = "https://github.com/Matze64x/Keel", rev = "17d56cb7f448157819449acc9ffbb04d35934430", features = ["sync", "updater"] }
 
 # small downloads: the Linux version doesn't bundle its browser engine, so the program is most of it
 [profile.release]
