@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   app:
-    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@0f5aad93105bfbf108f448caaf06c1c8f8c3759a
+    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@88414593ffb4dc8cb78c00d9e3a037904f2912de
     with:
       env-prefix: DISCIPLINE
     permissions:

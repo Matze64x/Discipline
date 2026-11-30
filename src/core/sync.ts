@@ -88,6 +88,6 @@ export const syncFormat = {
 		const r = merge(base, ours, theirs);
 		return { data: r.data, conflicts: r.conflicts.habits.length + r.conflicts.entries.length };
 	},
-	summarize: (before: DisciplineData, after: DisciplineData) => summarizeChanges(before, after),
+	summarize: summarizeChanges,
 	total: totalChanges,
 };
