@@ -7,6 +7,7 @@
 	import SettingsDialog from './lib/SettingsDialog.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
 	import { SyncManager, SyncSwitch } from 'keel/sync';
+	import { log } from 'keel/log';
 	import { makeSync, SYNC_NAMES } from './lib/sync';
 	import { setPreferences, syncFormat } from './core';
 	import { clock } from './lib/clock.svelte';
@@ -33,7 +34,7 @@
 
 	// end-to-end tests reach the app and drive the sync through this (dev builds only; removed from
 	// production builds)
-	if (import.meta.env.DEV) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES } });
+	if (import.meta.env.DEV) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES, log } });
 	let loadError = $state<string | null>(null);
 	$effect(() => {
 		const stop = workspace
