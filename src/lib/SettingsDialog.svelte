@@ -133,7 +133,7 @@
 		{/if}
 		<hr />
 		<h3>App</h3>
-		<p class="muted version">{#if updates.release}Desktop version {updates.release}, web {APP_VERSION}{:else}Version {APP_VERSION}{/if}</p>
+		<p class="muted version">Version {APP_VERSION}</p>
 		{#if updates.supported}
 			<div class="row">
 				{#if updates.available && updates.manual}

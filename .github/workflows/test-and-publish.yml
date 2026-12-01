@@ -1,6 +1,7 @@
 # Tests the app on pushes to master and publishes it to GitHub Pages if the tests pass (Keel's
 # app-test-and-publish.yml: checks, unit and browser tests, the desktop app's Rust tests; only the web
-# app's tests gate publishing). Can also be started by hand in the Actions tab.
+# app's tests gate publishing), then releases the desktop app (job `release`). Can also be started by
+# hand in the Actions tab (which releases again).
 # One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
 # The Keel commit here must be the one package.json pins (the workflow runs keel-test-e2e from
 # node_modules); the full 40-character hash (GitHub doesn't resolve a short one).
@@ -18,10 +19,22 @@ concurrency:
 
 jobs:
   app:
-    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@17d56cb7f448157819449acc9ffbb04d35934430
+    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@498f9343e23c9d858a75029aca4d8e4d6af1e79a
     with:
       env-prefix: DISCIPLINE
     permissions:
       contents: read
       pages: write
       id-token: write
+  # the desktop app's release (Keel's app-release.yml; README "Desktop updates"): builds and signs the
+  # packages and publishes a GitHub Release with latest.json, which installed copies update from
+  release:
+    needs: app
+    uses: Matze64x/Keel/.github/workflows/app-release.yml@498f9343e23c9d858a75029aca4d8e4d6af1e79a
+    with:
+      name: Discipline
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    permissions:
+      contents: write
