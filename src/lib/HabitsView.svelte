@@ -5,6 +5,7 @@
 	(user 2026-11-25): no keys that act on a selected row, and no selection shown.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { addDays, deleteHabit, latestGoal, moveHabit, setArchived, type Habit, type Id } from '../core';
 	import { attempt, SelectableList, shortcuts, showError } from 'keel/ui';
 	import { clock } from './clock.svelte';
@@ -90,9 +91,15 @@
 
 	$effect(() => shortcuts.add([{ keys: ['n'], description: 'New habit', group: 'Habits', when: () => active, run: openNew }]));
 
-	// a tab comes back fresh (user 2026-11-25): not reordering
+	/** Back to the tab's start: not reordering. Returns whether anything changed. */
+	export function reset(): boolean {
+		const changed = reordering;
+		reordering = false;
+		return changed;
+	}
+	// a tab comes back fresh (user 2026-11-25)
 	$effect(() => {
-		if (!active) reordering = false;
+		if (!active) untrack(reset);
 	});
 </script>
 

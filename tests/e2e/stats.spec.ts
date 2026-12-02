@@ -66,4 +66,10 @@ test('a habit’s details: tiles, calendar, chart; back with the button or Escap
 	await page.getByRole('button', { name: 'Stats', exact: true }).click();
 	await expect(list).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Run' })).toBeHidden();
+	// so does a tap on the open tab
+	await list.getByRole('option').filter({ hasText: 'Run' }).click();
+	await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
+	await page.getByRole('button', { name: 'Stats', exact: true }).click();
+	await expect(list).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Run' })).toBeHidden();
 });

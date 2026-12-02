@@ -250,6 +250,10 @@ test('reorder, archive and delete (with undo), by clicks', async ({ page }) => {
 	// leaving the tab ends reordering
 	await keys(page, 'g', 't', 'g', 'h');
 	await expect(page.getByRole('button', { name: 'Reorder' })).toBeVisible();
+	// so does a tap on the open tab
+	await page.getByRole('button', { name: 'Reorder' }).click();
+	await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Habits' }).click();
+	await expect(page.getByRole('button', { name: 'Reorder' })).toBeVisible();
 
 	// archived: listed last; still counts today, not from tomorrow on
 	await habitList(page).getByText('A', { exact: true }).click();
@@ -440,6 +444,12 @@ test('a week’s dots stay together, evenly spaced (today’s once jumped to the
 	await keys(page, 'f', 'ArrowLeft');
 	await expect(shownDay(page)).toHaveAccessibleName(/^Tue 24\.11\./);
 	await keys(page, 'g', 'h', 'g', 't');
+	await expect(shownDay(page)).toHaveAccessibleName(/^Wed 25\.11\./);
+	await expect(dayRow(page, 'Meditate')).not.toContainText('(its days shown above)');
+	// so does a tap on the open tab
+	await keys(page, 'f', 'ArrowLeft');
+	await expect(shownDay(page)).toHaveAccessibleName(/^Tue 24\.11\./);
+	await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Today' }).click();
 	await expect(shownDay(page)).toHaveAccessibleName(/^Wed 25\.11\./);
 	await expect(dayRow(page, 'Meditate')).not.toContainText('(its days shown above)');
 });

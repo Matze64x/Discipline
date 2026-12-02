@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
@@ -21,11 +22,17 @@
 	] as const;
 	let section = $state<(typeof SECTIONS)[number]['id']>('today');
 
-	/** Shows a tab, from its top (each tab resets itself when it's left) */
+	/** Shows a tab, from its top (each tab resets itself when it's left). The open tab again (user
+	 * 2026-12-02, as in Clavile): back to its start, or, already there, a smooth scroll to the top. */
 	function go(id: typeof section) {
-		if (id === section) return;
-		section = id;
-		window.scrollTo(0, 0);
+		if (id !== section) {
+			section = id;
+			window.scrollTo(0, 0);
+			return;
+		}
+		const view = { today: dayView, habits: habitsView, stats: statsView }[id];
+		if (view?.reset()) void tick().then(() => window.scrollTo(0, 0));
+		else window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
 	const workspace = new Workspace();
@@ -100,6 +107,8 @@
 
 	let settingsOpen = $state(false);
 	let habitsView = $state<HabitsView>();
+	let dayView = $state<DayView>();
+	let statsView = $state<StatsView>();
 
 	/** `undo`: offer to undo the last change (e.g. after deleting) */
 	function notify(text: string, undo = false) {
@@ -240,6 +249,7 @@
 		<!-- each view stays mounted (keeps its selection); only the shown one is active -->
 		<div hidden={section !== 'today'}>
 			<DayView
+				bind:this={dayView}
 				{workspace}
 				active={section === 'today'}
 				onnewhabit={() => {
@@ -256,7 +266,7 @@
 			<HabitsView bind:this={habitsView} {workspace} active={section === 'habits'} {notify} />
 		</div>
 		<div hidden={section !== 'stats'}>
-			<StatsView {workspace} active={section === 'stats'} />
+			<StatsView bind:this={statsView} {workspace} active={section === 'stats'} />
 		</div>
 	{/if}
 </main>

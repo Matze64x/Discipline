@@ -13,7 +13,7 @@
 	a tap on a row must not open the amount dialog).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import {
 		addDays,
 		addMonths,
@@ -157,12 +157,17 @@
 		show(addDays(target, Math.min(wanted, Number(addDays(addMonths(target, 1), -1).slice(8))) - 1), true);
 	}
 
-	// a tab comes back fresh (user 2026-11-25): today, all habits (the month view is a setting)
-	$effect(() => {
-		if (active) return;
+	/** Back to the tab's start: today, all habits (the month view is a setting). Returns whether anything changed. */
+	export function reset(): boolean {
+		const changed = chosen !== null || focusedId !== null;
 		chosen = null;
 		monthDay = 0;
 		focusedId = null;
+		return changed;
+	}
+	// a tab comes back fresh (user 2026-11-25)
+	$effect(() => {
+		if (!active) untrack(reset);
 	});
 
 	function toggleMonth() {
