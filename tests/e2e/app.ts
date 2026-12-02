@@ -1,10 +1,13 @@
 /** Helpers shared by the end-to-end tests. */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Waits until the data is loaded: only then do shortcuts and the file actions work */
 export async function waitForApp(page: Page) {
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' })).toBeAttached();
 }
+
+/** Only what's the dialog's own: Keel's notices move into the topmost open dialog */
+export const own = (l: Locator) => l.and(l.page().locator(':not(.notices *)'));
 
 /** Opens the settings */
 export async function openSettings(page: Page) {

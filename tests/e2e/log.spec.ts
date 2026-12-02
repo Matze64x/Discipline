@@ -16,7 +16,14 @@ const logInfo = (page: Page, message: string) => page.evaluate((message) => (win
 async function copyLog(page: Page) {
 	const dialog = await openSettings(page);
 	await dialog.getByRole('button', { name: 'Copy log' }).click();
-	await expect(page.getByText('Log copied. Paste it into a message.')).toBeVisible();
+	const notice = page.getByText('Log copied. Paste it into a message.');
+	await expect(notice).toBeInViewport();
+	// really on screen: not covered by the Settings dialog (a modal sits in the top layer)
+	expect(await notice.evaluate((el) => {
+		const r = el.getBoundingClientRect();
+		const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+		return top !== null && (el.contains(top) || top.contains(el));
+	})).toBe(true);
 }
 
 test('"Copy log" puts the log on the clipboard', async ({ page }, testInfo) => {

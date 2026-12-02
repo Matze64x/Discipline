@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUrls } from 'keel/test/playwright';
-import { openSettings, waitForApp } from './app';
+import { openSettings, own, waitForApp } from './app';
 
 // (serial: they switch the server; slow: they wait for downloads and installs on purpose)
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -117,7 +117,8 @@ test('manual: Update tapped while the server still has the old service worker (j
 		.catch(() => undefined);
 	await expect(settings).toContainText('New version available.');
 	await page.evaluate(() => Object.assign(window, { beforeUpdate: true }));
-	await settings.getByRole('button', { name: 'Update' }).click();
+	// (the update notice shows inside the dialog too)
+	await own(settings.getByRole('button', { name: 'Update' })).click();
 	await expect.poll(() => stillOld(page), { timeout: 30_000 }).toBe(false);
 	await waitForApp(page);
 	expect(await runningVersion(page)).toBe('next');
