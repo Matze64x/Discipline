@@ -73,3 +73,18 @@ test('a habit’s details: tiles, calendar, chart; back with the button or Escap
 	await expect(list).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Run' })).toBeHidden();
 });
+
+test('a tab shown again starts at the top, also on a short screen with the list below the fold', async ({ page }) => {
+	// (the list, made anew, once scrolled its first or last opened row into view)
+	await page.setViewportSize({ width: 390, height: 500 });
+	const nav = page.getByRole('navigation', { name: 'Sections' });
+	const list = page.getByRole('listbox', { name: 'Habit stats' });
+	await list.getByRole('option').filter({ hasText: 'Read' }).click();
+	await expect(page.getByRole('heading', { name: 'Read' })).toBeVisible();
+	await page.evaluate(() => window.scrollTo(0, 300));
+	await nav.getByRole('button', { name: 'Today' }).click();
+	await nav.getByRole('button', { name: 'Stats' }).click();
+	await expect(list).toBeVisible();
+	await page.waitForTimeout(500);
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

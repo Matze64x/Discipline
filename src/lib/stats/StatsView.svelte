@@ -94,10 +94,12 @@
 	$effect(() => {
 		if (active && !untrack(() => openId)) list?.focus();
 	});
-	/** Back to the tab's start: the overview, not the habit opened last. Returns whether anything changed. */
+	/** Back to the tab's start: the overview, not the habit opened last, and no row selected. Returns
+	 * whether anything changed. */
 	export function reset(): boolean {
 		const changed = openId !== null;
 		openId = null;
+		selectedId = null;
 		return changed;
 	}
 	// a tab comes back fresh (user 2026-11-25)
