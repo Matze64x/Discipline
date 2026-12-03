@@ -41,7 +41,7 @@
 
 	// end-to-end tests reach the app and drive the sync through this (dev builds only; removed from
 	// production builds)
-	if (import.meta.env.DEV) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES, log } });
+	if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES, log } });
 	let loadError = $state<string | null>(null);
 	$effect(() => {
 		const stop = workspace
