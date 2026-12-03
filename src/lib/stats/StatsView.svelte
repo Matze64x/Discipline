@@ -20,14 +20,14 @@
 	} from '../../core';
 	import { clock } from '../clock.svelte';
 	import { describeGoal, formatMonth, formatShortDate } from '../display';
-	import { SelectableList, shortcuts } from 'keel/ui';
+	import { EmptyState, SelectableList, shortcuts } from 'keel/ui';
 	import type { Workspace } from '../workspace.svelte';
 	import { accentStyle } from '../palette';
 	import HabitStats from './HabitStats.svelte';
 	import WeekDots from './WeekDots.svelte';
 	import WeekLine from './WeekLine.svelte';
 
-	let { workspace, active }: { workspace: Workspace; active: boolean } = $props();
+	let { workspace, active, onnewhabit }: { workspace: Workspace; active: boolean; onnewhabit: () => void } = $props();
 
 	const WEEKS = 26;
 	const data = $derived(workspace.data);
@@ -167,22 +167,19 @@
 			</div>
 		{/snippet}
 		{#snippet empty()}
-			<p class="empty">No habits yet.</p>
+			<EmptyState text="No habits yet." action="Add a habit" onaction={onnewhabit} />
 		{/snippet}
 	</SelectableList>
 </div>
 {/if}
 
 <style>
-	.page {
-		max-width: 30rem;
-	}
 	.toolbar {
 		padding: 1rem 0.75rem 0.5rem;
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.3rem;
+		font-size: 1.2rem;
 	}
 	.card {
 		margin: 0 0.75rem 0.75rem;
@@ -255,10 +252,5 @@
 	}
 	.span {
 		text-align: right;
-	}
-	.empty {
-		color: var(--muted);
-		text-align: center;
-		padding: 3rem 1rem;
 	}
 </style>

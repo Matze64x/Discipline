@@ -15,7 +15,7 @@ on:
 
 jobs:
   app:
-    uses: Matze64x/Keel/.github/workflows/app-desktop-builds.yml@08129c3ddb9f5429edbc70ebc10d1cfa497b47b9
+    uses: Matze64x/Keel/.github/workflows/app-desktop-builds.yml@60e2024da93381bd580007f17320df960fda9808
     with:
       name: Discipline
     permissions:

@@ -31,6 +31,7 @@
 	import type { Workspace } from '../workspace.svelte';
 	import BarChart, { type Bar } from './BarChart.svelte';
 	import { accentStyle } from '../palette';
+	import { PageBar } from 'keel/ui';
 	import { cellLook, describeCell } from './cells';
 	import { niceTicks } from './scale';
 
@@ -44,9 +45,9 @@
 	let range = $state<(typeof RANGES)[number]['id']>('year');
 	let dayInfo = $state<string | null>(null);
 	let chartInfo = $state<string | null>(null);
-	let backButton: HTMLButtonElement;
+	let top: HTMLDivElement;
 	// the list that had the focus is hidden now
-	onMount(() => backButton.focus({ preventScroll: true }));
+	onMount(() => top.querySelector('button')?.focus({ preventScroll: true }));
 
 	const data = $derived(workspace.data);
 	const weekStart = $derived(data.preferences.weekStart);
@@ -172,8 +173,7 @@
 
 <!-- in the habit's color: calendar, bars, range -->
 <div class="stats" style={accentStyle(habit.color)}>
-	<button class="back" bind:this={backButton} onclick={onback}>‹ Stats</button>
-	<h2>{habit.name}</h2>
+	<div bind:this={top}><PageBar title={habit.name} backLabel="Back to Stats" {onback} /></div>
 	<p class="sub">{habit.archived !== null ? 'Archived' : describeGoal(latestGoal(habit), habit)} · since {formatDate(startOf(habit))}</p>
 
 	{#if startOf(habit) > end}
@@ -229,20 +229,7 @@
 
 <style>
 	.stats {
-		max-width: 30rem;
 		padding: 0.5rem 0.75rem 1rem;
-	}
-	.back {
-		border: none;
-		background: none;
-		color: var(--muted);
-		padding: 0.25rem 0.5rem 0.25rem 0;
-		min-height: var(--tap);
-	}
-	h2 {
-		margin: 0;
-		font-size: 1.3rem;
-		overflow-wrap: anywhere;
 	}
 	.sub {
 		margin: 0 0 0.75rem;

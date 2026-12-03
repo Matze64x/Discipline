@@ -117,7 +117,4 @@
 		justify-content: flex-end;
 		gap: 0.5rem;
 	}
-	.danger {
-		color: var(--negative);
-	}
 </style>

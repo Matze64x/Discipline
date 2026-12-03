@@ -19,23 +19,22 @@
 	--warning: #a16207;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #000000;
-		--surface: #0b0c0f;
-		--text: #ffffff;
-		--muted: #a1a8b3;
-		--border: #26282e;
-		--control-border: #60656f;
-		--accent: #4d8dff;
-		--accent-text: #000000;
-		--accent-soft: rgb(77 141 255 / 0.2);
-		--focus: #4d8dff;
-		--accent-soft-on-surface: color-mix(in srgb, var(--accent) 18%, var(--surface));
-		--positive: #b8f53b;
-		--negative: #ff4d4d;
-		--warning: #ffd23f;
-	}
+/* (set by keel's followTheme: the chosen theme, or the system's for Automatic) */
+:root[data-theme='dark'] {
+	--bg: #000000;
+	--surface: #0b0c0f;
+	--text: #ffffff;
+	--muted: #a1a8b3;
+	--border: #26282e;
+	--control-border: #60656f;
+	--accent: #4d8dff;
+	--accent-text: #000000;
+	--accent-soft: rgb(77 141 255 / 0.2);
+	--focus: #4d8dff;
+	--accent-soft-on-surface: color-mix(in srgb, var(--accent) 18%, var(--surface));
+	--positive: #b8f53b;
+	--negative: #ff4d4d;
+	--warning: #ffd23f;
 }
 
 /* a habit's color as text: its color moved a little toward the text color, so light colors stay

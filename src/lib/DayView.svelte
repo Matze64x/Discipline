@@ -45,7 +45,7 @@
 	import { settings } from './settings.svelte';
 	import { addToDay, canComplete, completeDay, setDay, toggleDay } from './entry-actions';
 	import { swipe } from './ui/swipe';
-	import { SelectableList, shortcuts, touchFirst } from 'keel/ui';
+	import { EmptyState, SelectableList, shortcuts, touchFirst } from 'keel/ui';
 	import { describeCell } from './stats/cells';
 	import type { Workspace } from './workspace.svelte';
 
@@ -377,14 +377,11 @@
 		</div>
 	{/snippet}
 	{#snippet empty()}
-		<div class="empty">
-			{#if workspace.data.habits.length > 0}
-				<p>Nothing due.</p>
-			{:else}
-				<p>No habits yet.</p>
-				<button class="primary" onclick={onnewhabit}>Add a habit</button>
-			{/if}
-		</div>
+		{#if workspace.data.habits.length > 0}
+			<EmptyState text="Nothing due." />
+		{:else}
+			<EmptyState text="No habits yet." action="Add a habit" onaction={onnewhabit} />
+		{/if}
 	{/snippet}
 </SelectableList>
 </div>
@@ -412,10 +409,6 @@
 {/if}
 
 <style>
-	.calendar,
-	.day-list {
-		max-width: 30rem;
-	}
 	.toolbar {
 		display: flex;
 		align-items: center;
@@ -649,16 +642,5 @@
 	}
 	.bar.over .fill {
 		background: var(--negative);
-	}
-	.empty {
-		color: var(--muted);
-		text-align: center;
-		padding: 3rem 1rem;
-		display: grid;
-		justify-items: center;
-		gap: 0.5rem;
-	}
-	.empty p {
-		margin: 0;
 	}
 </style>

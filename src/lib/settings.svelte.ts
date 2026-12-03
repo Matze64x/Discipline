@@ -4,11 +4,14 @@
  * unavailable (private windows, blocked storage): then the defaults apply and changes last until
  * the page is closed. Other tabs pick up changes through the `storage` event.
  */
+import { isThemeChoice, type ThemeChoice } from 'keel/ui';
 import { DATE_STYLES, DEFAULT_PREFERENCES, isDayStart, isWeekStart, type DateStyle, type Preferences } from '../core';
 
 const KEY = 'discipline-settings-v1';
 
 interface Values {
+	/** Light or dark: the system's (auto), or chosen */
+	theme: ThemeChoice;
 	dateStyle: DateStyle;
 	/** Today: the whole month shown above the habits (else the week) */
 	showMonth: boolean;
@@ -18,12 +21,13 @@ interface Values {
 	backupPath: string | null;
 }
 
-const DEFAULTS: Values = { dateStyle: 'DD.MM.YYYY', showMonth: false, updates: 'auto', backupPath: null };
+const DEFAULTS: Values = { theme: 'auto', dateStyle: 'DD.MM.YYYY', showMonth: false, updates: 'auto', backupPath: null };
 
 function load(): Values {
 	try {
 		const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Values>;
 		return {
+			theme: isThemeChoice(raw.theme) ? raw.theme : DEFAULTS.theme,
 			dateStyle: DATE_STYLES.includes(raw.dateStyle as DateStyle) ? raw.dateStyle! : DEFAULTS.dateStyle,
 			showMonth: raw.showMonth === true,
 			updates: raw.updates === 'ask' ? 'ask' : 'auto',
@@ -39,6 +43,13 @@ class Settings {
 
 	constructor() {
 		if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === KEY && (this.#values = load()));
+	}
+
+	get theme(): ThemeChoice {
+		return this.#values.theme;
+	}
+	set theme(theme: ThemeChoice) {
+		this.#set({ theme });
 	}
 
 	get dateStyle(): DateStyle {

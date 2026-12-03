@@ -3,7 +3,7 @@
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
-	import { displayKeys, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts, touchFirst } from 'keel/ui';
+	import { AppHeader, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts } from 'keel/ui';
 	import ImportDialog from './lib/ImportDialog.svelte';
 	import SettingsDialog from './lib/SettingsDialog.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
@@ -217,30 +217,17 @@
 <!-- iOS grays out files for a strict filter on some versions, so text files are allowed too -->
 <input type="file" accept=".json,application/json,text/plain" hidden bind:this={fileInput} onchange={onFileChosen} />
 
-<header>
-	<div class="title">
-		<h1>Discipline</h1>
-	</div>
-	<nav aria-label="Sections">
-		{#each SECTIONS as s (s.id)}
-			<button class="tab" aria-current={section === s.id ? 'page' : undefined} title={displayKeys(s.keys)} onclick={() => go(s.id)}
-				>{s.label}</button
-			>
-		{/each}
-	</nav>
-	<div class="tools">
-		<SyncSwitch {sync} />
-		{#if !touchFirst}<button class="tab icon help" aria-label="Keyboard shortcuts" title="?" onclick={() => (shortcuts.helpOpen = true)}>?</button>{/if}
-		<button class="tab icon" aria-label="Settings" title={displayKeys('Mod+,')} onclick={() => (settingsOpen = true)}>
-			<svg viewBox="0 0 24 24" aria-hidden="true"
-				><path
-					fill="currentColor"
-					d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"
-				/></svg
-			>
-		</button>
-	</div>
-</header>
+<AppHeader
+	title="Discipline"
+	tabs={SECTIONS}
+	current={section}
+	ontab={(id) => go(id as typeof section)}
+	onhelp={() => (shortcuts.helpOpen = true)}
+	onsettings={() => (settingsOpen = true)}
+	settingsKeys="Mod+,"
+>
+	{#snippet tools()}<SyncSwitch {sync} />{/snippet}
+</AppHeader>
 
 <main>
 	{#if loadError}
@@ -266,7 +253,15 @@
 			<HabitsView bind:this={habitsView} {workspace} active={section === 'habits'} {notify} />
 		</div>
 		<div hidden={section !== 'stats'}>
-			<StatsView bind:this={statsView} {workspace} active={section === 'stats'} />
+			<StatsView
+				bind:this={statsView}
+				{workspace}
+				active={section === 'stats'}
+				onnewhabit={() => {
+					section = 'habits';
+					habitsView?.openNew();
+				}}
+			/>
 		</div>
 	{/if}
 </main>
@@ -326,96 +321,11 @@
 {/if}
 
 <style>
-	header {
-		position: sticky;
-		top: 0;
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: 'title nav tools';
-		column-gap: 1.25rem;
-		gap: 0.5rem;
-		align-items: center;
-		padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left));
-		background: var(--surface);
-		border-bottom: 1px solid var(--border);
-		z-index: 1;
-	}
-	.title {
-		grid-area: title;
-		display: flex;
-		align-items: baseline;
-		gap: 0.75rem;
-		min-width: 0;
-	}
-	h1 {
-		margin: 0;
-		font-size: 1.25rem;
-	}
-	.tools {
-		grid-area: tools;
-		justify-self: end;
-		display: flex;
-		gap: 0.4rem;
-		align-items: center;
-	}
-	/* lists read best narrow */
+	/* a centered column (Keel's guideline: lists and settings 44rem) */
 	main {
-		max-width: 60rem;
+		max-width: 44rem;
 		margin: 0 auto;
 		padding: 0 env(safe-area-inset-right) max(1rem, env(safe-area-inset-bottom)) env(safe-area-inset-left);
-	}
-	nav {
-		grid-area: nav;
-		display: flex;
-		gap: 0.25rem;
-		overflow-x: auto;
-	}
-	.tab {
-		border: none;
-		border-radius: 0.5rem;
-		background: none;
-		color: var(--muted);
-		min-height: var(--tap);
-	}
-	/* phones: the tabs get a row of their own; the shortcut help is for keyboards (? still
-	   opens it) */
-	@media (max-width: 40rem) {
-		header {
-			grid-template-columns: minmax(0, 1fr) auto;
-			grid-template-areas: 'title tools' 'nav nav';
-		}
-		.tab {
-			padding: 0.45rem 0.45rem;
-			font-size: 0.9rem;
-		}
-		.tools .tab.help {
-			display: none;
-		}
-	}
-	.tab[aria-current='page'] {
-		color: var(--text);
-		background: var(--accent-soft);
-		font-weight: 600;
-	}
-	.tab.icon {
-		min-width: var(--tap);
-		display: grid;
-		place-items: center;
-	}
-	/* (framed, so it's clear they can be clicked or tapped) */
-	.tools .tab.icon {
-		border: 1px solid var(--control-border);
-		padding: 0;
-	}
-	@media (hover: hover) {
-		.tools .tab.icon:hover {
-			border-color: var(--accent);
-			color: var(--text);
-		}
-	}
-	.tab svg {
-		width: 1.15rem;
-		height: 1.15rem;
 	}
 	.notice {
 		margin: 0.75rem 0.75rem 0;

@@ -51,7 +51,7 @@ test('a habit’s details: tiles, calendar, chart; back with the button or Escap
 	await page.getByRole('button', { name: '3 months' }).click();
 	await expect(page.getByText('2 %', { exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: '‹ Stats' }).click();
+	await page.getByRole('button', { name: 'Back to Stats' }).click();
 	await expect(list).toBeVisible();
 	await list.getByRole('option').filter({ hasText: 'Run' }).click();
 	await expect(page.getByRole('img', { name: /^Done by weekday: Mon: 0 of \d+ done; / })).toBeVisible();

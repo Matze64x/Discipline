@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { addDays, deleteHabit, latestGoal, moveHabit, setArchived, type Habit, type Id } from '../core';
-	import { attempt, SelectableList, shortcuts, showError } from 'keel/ui';
+	import { attempt, EmptyState, SelectableList, shortcuts, showError } from 'keel/ui';
 	import { clock } from './clock.svelte';
 	import { describeGoal } from './display';
 	import HabitEditor from './HabitEditor.svelte';
@@ -152,7 +152,7 @@
 		</div>
 	{/snippet}
 	{#snippet empty()}
-		<p class="empty">No habits yet.</p>
+		<EmptyState text="No habits yet." action="Add a habit" onaction={openNew} />
 	{/snippet}
 </SelectableList>
 
@@ -186,7 +186,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.3rem;
+		font-size: 1.2rem;
 	}
 	.tools {
 		display: flex;
@@ -232,10 +232,5 @@
 		color: var(--muted);
 		font-size: 0.9rem;
 		text-align: right;
-	}
-	.empty {
-		color: var(--muted);
-		text-align: center;
-		padding: 3rem 1rem;
 	}
 </style>
