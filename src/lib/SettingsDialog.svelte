@@ -171,7 +171,7 @@
 </Modal>
 
 {#if confirmingClear}
-	<Modal title="Clear data?" onclose={() => (confirmingClear = false)}>
+	<Modal title="Clear data?" compact onclose={() => (confirmingClear = false)}>
 		<p class="ask">Deletes all habits and entries on this device. Other devices keep theirs{isDesktop && settings.backupPath ? ', and so does the backup file' : ''}. Export first to keep a copy.</p>
 		<div class="buttons">
 			<button type="button" onclick={() => (confirmingClear = false)}>Cancel</button>
