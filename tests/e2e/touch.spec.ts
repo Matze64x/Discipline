@@ -196,3 +196,27 @@ test('swiping the calendar pages by week or month, never past today', async ({ p
 	await swipeCalendar(page, 120);
 	await expect(heading).toHaveText('Oct 2026');
 });
+
+test('every dialog has a × to leave it (no Escape on a phone)', async ({ page }) => {
+	await page.clock.setFixedTime(new Date(2026, 10, 23, 20, 0));
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Habits', exact: true }).tap();
+	await addHabit(page, 'Read', true);
+	const leave = async (name: string) => {
+		const dialog = page.getByRole('dialog', { name });
+		await dialog.locator('.close').tap();
+		await expect(dialog).toBeHidden();
+	};
+	// a new habit left by its × isn't saved
+	await page.getByRole('button', { name: 'New' }).tap();
+	await page.getByRole('dialog', { name: 'New habit' }).getByLabel('Name').fill('Unsaved');
+	await leave('New habit');
+	await expect(habitList(page).getByRole('option')).toHaveCount(1);
+	await habitList(page).getByRole('option').tap();
+	await leave('Edit habit');
+
+	await page.getByRole('button', { name: 'Today' }).tap();
+	await dayRow(page, 'Read').getByRole('button', { name: 'Add an amount' }).tap();
+	await leave('Read, 23.11.2026');
+	await expect(dayRow(page, 'Read')).toContainText('0 / 30');
+});

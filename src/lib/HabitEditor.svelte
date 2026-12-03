@@ -188,7 +188,7 @@
 </script>
 
 <!-- (in the habit's color, as it's being picked) -->
-<Modal title={original ? 'Edit habit' : 'New habit'} style={/^#[0-9a-f]{6}$/i.test(color) ? accentStyle(color) : undefined} {onclose}>
+<Modal title={original ? 'Edit habit' : 'New habit'} style={/^#[0-9a-f]{6}$/i.test(color) ? accentStyle(color) : undefined} closeButton {onclose}>
 	<form
 		onsubmit={(e) => {
 			e.preventDefault();

@@ -103,7 +103,7 @@ test('a broken file is refused with the reason', async ({ page }, testInfo) => {
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText("can't be imported");
 	await expect(dialog).toContainText('entries[2].value');
-	await dialog.getByRole('button', { name: 'Close' }).click();
+	await dialog.locator('.buttons').getByRole('button', { name: 'Close' }).click();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.')).toBeVisible();
 });
 

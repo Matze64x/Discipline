@@ -43,7 +43,7 @@
 	const warnings = $derived(candidate.ok ? candidate.plan.warnings.map((w) => WARNINGS[w]) : []);
 </script>
 
-<Modal title={`Import “${candidate.fileName}”`} {onclose}>
+<Modal title={`Import “${candidate.fileName}”`} closeButton {onclose}>
 	{#if !candidate.ok}
 		<p class="error">The file can't be imported:</p>
 		<ul class="issues">

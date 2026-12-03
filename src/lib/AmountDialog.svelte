@@ -57,7 +57,7 @@
 	}
 </script>
 
-<Modal title={`${habit.name}, ${formatDate(date)}`} style={accentStyle(habit.color)} {onclose}>
+<Modal title={`${habit.name}, ${formatDate(date)}`} style={accentStyle(habit.color)} closeButton {onclose}>
 	<form
 		onsubmit={(e) => {
 			e.preventDefault();
