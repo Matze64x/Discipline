@@ -3,7 +3,7 @@
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
-	import { AppHeader, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts } from 'keel/ui';
+	import { AppHeader, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts, UndoImportNotice } from 'keel/ui';
 	import ImportDialog from './lib/ImportDialog.svelte';
 	import SettingsDialog from './lib/SettingsDialog.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
@@ -194,16 +194,10 @@
 		if (chosen?.ok) {
 			void run(async () => {
 				await workspace.applyImport(chosen);
-				return 'Imported.';
+				// (UndoImportNotice says "Imported.", with Undo import)
+				return null;
 			});
 		}
-	}
-
-	function undoImport() {
-		void run(async () => {
-			await workspace.undoImport();
-			return 'Import undone.';
-		});
 	}
 
 	function exportFile() {
@@ -267,6 +261,7 @@
 </main>
 
 <Notices undo={{ available: !!workspace.undoLabel, run: undo, keys: 'Mod+z' }}>
+	<UndoImportNotice {workspace} />
 	{#if workspace.backupError}
 		<NoticeMessage error ondismiss={() => (workspace.backupError = null)}>The backup file couldn't be written: {workspace.backupError} It's tried again with the next change.</NoticeMessage>
 	{/if}
@@ -298,10 +293,6 @@
 			settingsOpen = false;
 			exportFile();
 		}}
-		onundoimport={() => {
-			settingsOpen = false;
-			undoImport();
-		}}
 		onclear={() => {
 			settingsOpen = false;
 			const failed = workspace.unreadable;
@@ -325,7 +316,8 @@
 	main {
 		max-width: 44rem;
 		margin: 0 auto;
-		padding: 0 env(safe-area-inset-right) max(1rem, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+		/* (room below the last row for a notice that stays, e.g. the import's) */
+		padding: 0 env(safe-area-inset-right) calc(5rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
 	}
 	.notice {
 		margin: 0.75rem 0.75rem 0;

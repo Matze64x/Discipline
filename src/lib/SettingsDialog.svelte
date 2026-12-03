@@ -22,7 +22,6 @@
 		loadFailed,
 		onimport,
 		onexport,
-		onundoimport,
 		onclear,
 		onclose,
 	}: {
@@ -36,7 +35,6 @@
 		 * (browsers allow a file chooser or download only directly after one) */
 		onimport: () => void;
 		onexport: () => void;
-		onundoimport: () => void;
 		/** Deletes the data on this device (asked here first); closes the dialog */
 		onclear: () => void;
 		onclose: () => void;
@@ -103,7 +101,6 @@
 		<div class="button-row">
 			<button type="button" disabled={busy} title={displayKeys('Mod+o')} onclick={onimport}>Import</button>
 			<button type="button" disabled={busy} title={displayKeys('Mod+s')} onclick={onexport}>Export</button>
-			{#if workspace.canUndoImport}<button type="button" disabled={busy} onclick={onundoimport}>Undo import</button>{/if}
 			<button type="button" class="danger" disabled={(busy && !loadFailed) || sync.enabled} onclick={() => (confirmingClear = true)}>Clear data…</button>
 		</div>
 		{#if sync.enabled}<p class="muted file">To clear the data, turn off sync first.</p>{/if}

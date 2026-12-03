@@ -427,7 +427,7 @@
 	.month {
 		display: grid;
 		place-items: center;
-		min-width: 2.75rem;
+		min-width: var(--tap);
 		padding: 0;
 	}
 	.month svg {
@@ -439,7 +439,7 @@
 		transform: rotate(180deg);
 	}
 	.nav {
-		min-width: 2.75rem;
+		min-width: var(--tap);
 		font-size: 1.3rem;
 		line-height: 1;
 	}
@@ -447,7 +447,7 @@
 		margin-left: auto;
 	}
 	.toolbar button {
-		min-height: 2.75rem;
+		min-height: var(--tap);
 	}
 	/* a daily goal's week: each day a ring closing as it fills (ProgressRing): done (filled), missed
 	   or broken (a gray ring), not due (a small dim dot), kept or still open (in the habit's color) */

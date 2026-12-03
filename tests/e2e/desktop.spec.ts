@@ -6,7 +6,7 @@
  * plugin:event|listen, plugin:dialog|open/save/message, plugin:window|destroy).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { fileAction, openSettings, waitForApp } from './app';
+import { fileAction, waitForApp } from './app';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -155,8 +155,7 @@ test.beforeEach(async ({ page }) => {
 
 test('import with a preview, and export where the user chooses', async ({ page }) => {
 	await importFile(page);
-	await expect((await openSettings(page)).getByRole('button', { name: 'Undo import' })).toBeVisible();
-	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Undo import' })).toBeVisible();
 
 	await addHabit(page, 'Added on the desktop');
 	await onFake(page, 'fake.dialogPath = arg', '/home/user/export');
