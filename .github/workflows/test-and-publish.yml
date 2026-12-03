@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   app:
-    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@6d935aa31b907e4f1e6ea878012063ed0080ac6f
+    uses: Matze64x/Keel/.github/workflows/app-test-and-publish.yml@c5dbcd191a52c3c17c95b8bf4a0b9f6689a6819b
     with:
       env-prefix: DISCIPLINE
     permissions:
@@ -30,7 +30,7 @@ jobs:
   # packages and publishes a GitHub Release with latest.json, which installed copies update from
   release:
     needs: app
-    uses: Matze64x/Keel/.github/workflows/app-release.yml@6d935aa31b907e4f1e6ea878012063ed0080ac6f
+    uses: Matze64x/Keel/.github/workflows/app-release.yml@c5dbcd191a52c3c17c95b8bf4a0b9f6689a6819b
     with:
       name: Discipline
     secrets:
