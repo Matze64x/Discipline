@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
 	import { DATE_STYLES, DAY_STARTS, formatDateAs, setPreferences, today, type DateStyle, type Preferences, type UtcSeconds } from '../core';
-	import { attempt, displayKeys, Modal, notices, OpenSourceLicenses, Segmented, ThemeSetting } from 'keel/ui';
-	import { log } from 'keel/log';
+	import { attempt, displayKeys, Modal, ThemeSetting } from 'keel/ui';
+	import { AppSection } from 'keel/settings';
 	import { dataLocation, isDesktop } from 'keel/desktop';
 	import { files } from './desktop';
 	import { settings } from './settings.svelte';
-	import { APP_VERSION, updates } from './updates.svelte';
+	import { updates } from './updates.svelte';
 	import { Devices } from 'keel/sync';
 	import type { DisciplineSync } from './sync';
 	import { formatDay } from './display';
@@ -135,41 +135,7 @@
 		{/if}
 		<hr />
 		<h3>App</h3>
-		<p class="muted version">Version {APP_VERSION}</p>
-		{#if updates.supported}
-			<div class="row">
-				{#if updates.available && updates.manual}
-					<button type="button" class="primary" disabled={updates.busy} onclick={() => void updates.apply()}>Download</button>
-					<span class="muted status">Version {updates.newVersion} available.</span>
-				{:else if updates.available}
-					<button type="button" class="primary" disabled={updates.busy} onclick={() => void updates.apply()}>{updates.updating ? 'Updating…' : 'Update'}</button>
-					<span class="muted status">New version available.</span>
-				{:else}
-					<button type="button" disabled={updates.busy} onclick={() => void updates.check()}>Check for updates</button>
-					{#if updates.checked !== null && !updates.busy}<span class="muted status">Up to date.</span>{/if}
-				{/if}
-			</div>
-			{#if updates.failure}<p class="error" role="alert">{updates.failure}</p>{/if}
-			{#if !updates.manual}
-				<span class="label-text">Updates</span>
-				<!-- (in a row: the settings' grid would stretch it over the whole width) -->
-				<div class="row">
-					<Segmented
-						label="Updates"
-						options={[
-							{ value: 'auto', label: 'Automatic' },
-							{ value: 'ask', label: 'Manual' },
-						]}
-						bind:value={() => settings.updates, (v) => void updates.setAutomatic(v === 'auto')}
-					/>
-				</div>
-			{/if}
-		{/if}
-		<!-- (copy() must start right in the tap: Safari allows the clipboard only then) -->
-		<div class="button-row">
-			<button type="button" onclick={async () => ((await log.copy()) ? notices.info('Log copied. Paste it into a message.') : notices.error('Can’t copy the log here.'))}>Copy log</button>
-			<OpenSourceLicenses />
-		</div>
+		<AppSection {updates} />
 		<div class="buttons"><button type="button" class="primary" onclick={onclose}>Done</button></div>
 	</div>
 </Modal>
@@ -199,16 +165,6 @@
 	}
 	.note {
 		margin: 0 0 0.5rem;
-	}
-	.version {
-		margin: 0;
-	}
-	.status {
-		margin: 0;
-		align-self: center;
-	}
-	.label-text {
-		color: var(--muted);
 	}
 	h3 {
 		margin: 0;
