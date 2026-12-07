@@ -32,8 +32,6 @@ test('import, persist, export and undo', async ({ page }) => {
 	// the working copy survives a reload
 	await page.reload();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
-	await expect(await openSettings(page)).toContainText('Last file: example.json');
-	await page.keyboard.press('Escape');
 
 	// importing the same file again changes nothing
 	await importFile(page, FIXTURE);
@@ -41,7 +39,7 @@ test('import, persist, export and undo', async ({ page }) => {
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();
 
-	// export gives back exactly the imported file
+	// export gives back exactly the imported file, under its name (kept across the reload)
 	if (!test.info().project.use.hasTouch) {
 		const download = page.waitForEvent('download');
 		await fileAction(page, 'Export');
@@ -56,8 +54,12 @@ test('import, persist, export and undo', async ({ page }) => {
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.')).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.')).toBeVisible();
-	const settings = await openSettings(page);
-	await expect(settings).not.toContainText('example.json');
+	// the file's name went with it: an export suggests the default name again
+	if (!test.info().project.use.hasTouch) {
+		const download = page.waitForEvent('download');
+		await fileAction(page, 'Export');
+		expect((await download).suggestedFilename()).toBe('discipline.json');
+	}
 	await page.keyboard.press('Escape');
 	await expect(undoImportButton(page)).toBeHidden();
 });
@@ -181,7 +183,6 @@ test('clear data: asks first, deletes the habits here, with no undo; not while s
 	await page.reload();
 	await expect(noHabits(page)).toBeVisible();
 	settings = await openSettings(page);
-	await expect(settings).not.toContainText('Last file:');
 	await expect(settings.getByLabel('Week starts on')).toHaveValue('7');
 });
 
@@ -279,8 +280,13 @@ test('the stored data loads from its literal keys, and clearing forgets only Dis
 	await page.reload();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
 	await expect(undoImportButton(page)).toBeVisible();
+	// the stored file name is read too: an export suggests it
+	if (!test.info().project.use.hasTouch) {
+		const download = page.waitForEvent('download');
+		await fileAction(page, 'Export');
+		expect((await download).suggestedFilename()).toBe('old.json');
+	}
 	const settings = await openSettings(page);
-	await expect(settings).toContainText('Last file: old.json');
 	// the base is read (via the dev-only hook, see App.svelte): sync without it would bring back what other devices deleted
 	const readBase = await page.evaluate(() => {
 		const { workspace } = (window as unknown as { __disciplineTest: { workspace: { transact(peer: string, change: (w: unknown, b: { hash: string } | null) => unknown): Promise<string | null> } } }).__disciplineTest;
