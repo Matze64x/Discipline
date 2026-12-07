@@ -1,16 +1,13 @@
 <!--
-	Importing, exporting and clearing the data, preferences of this device (stored in the browser, not in
-	the data file) and the devices it syncs with. Changes apply at once.
+	Settings: Keel's dialog (keel/settings: Appearance, Devices, Data, App in every app's order) with
+	Discipline's parts: the date format under Appearance (this device) and Days (part of the data,
+	so every synced device counts days alike; undoable). Changes apply at once.
 -->
 <script lang="ts">
-	import { DATE_STYLES, DAY_STARTS, formatDateAs, setPreferences, today, type DateStyle, type Preferences, type UtcSeconds } from '../core';
-	import { attempt, displayKeys, Modal, ThemeSetting } from 'keel/ui';
-	import { AppSection } from 'keel/settings';
-	import { dataLocation, isDesktop } from 'keel/desktop';
-	import { files } from './desktop';
+	import { DATE_STYLES, DAY_STARTS, formatDateAs, setPreferences, today, type DateStyle, type UtcSeconds } from '../core';
+	import { DaysSection, SettingsDialog, type DaysChange } from 'keel/settings';
 	import { settings } from './settings.svelte';
 	import { updates } from './updates.svelte';
-	import { Devices } from 'keel/sync';
 	import type { DisciplineSync } from './sync';
 	import { formatDay } from './display';
 	import type { Workspace } from './workspace.svelte';
@@ -35,184 +32,38 @@
 		 * (browsers allow a file chooser or download only directly after one) */
 		onimport: () => void;
 		onexport: () => void;
-		/** Deletes the data on this device (asked here first); closes the dialog */
+		/** Deletes the data on this device (confirmed in the dialog); closes the dialog */
 		onclear: () => void;
 		onclose: () => void;
 	} = $props();
 	const sample = today();
-	const time = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-	const location = isDesktop ? dataLocation().catch(() => null) : null;
-	let confirmingClear = $state(false);
-	/** Why choosing the backup file failed (shown here: a notice would be behind the dialog) */
-	let failure = $state<string | null>(null);
 
-	/** Day and week start are part of the data (so every synced device counts days alike) */
-	let preferenceFailure = $state<string | null>(null);
-	function setPreference(changes: Partial<Pick<Preferences, 'dayStart' | 'weekStart'>>) {
-		preferenceFailure = null;
-		void attempt(
-			(text) => (preferenceFailure = text),
-			() => workspace.edit(changes.dayStart !== undefined ? 'Change the day start' : 'Change the week start', (d, now) => setPreferences(d, changes, now)),
-		);
-	}
-
-	async function chooseBackup() {
-		failure = null;
-		await attempt(
-			(text) => (failure = text),
-			async () => {
-				const path = await files.chooseFileToSave('Back up to', settings.backupPath ?? (await files.suggestedBackupPath()));
-				if (path) await workspace.setBackupPath(path);
-			},
-		);
-	}
+	const changeDays = (changes: DaysChange) =>
+		workspace.edit(changes.dayStart !== undefined ? 'Change the day start' : 'Change the week start', (d, now) => setPreferences(d, changes, now));
 </script>
 
-<Modal title="Settings" {onclose}>
-	<div class="settings">
-		<h3>Appearance</h3>
-		<ThemeSetting bind:value={settings.theme} />
+<SettingsDialog
+	bind:theme={settings.theme}
+	{workspace}
+	{sync}
+	{updates}
+	formatDate={(ms) => formatDay(Math.floor(ms / 1000) as UtcSeconds)}
+	{busy}
+	{loadFailed}
+	clears="all habits and entries"
+	{onimport}
+	{onexport}
+	{onclear}
+	{onclose}
+>
+	{#snippet appearance()}
 		<label for="date-style">Date format</label>
 		<select id="date-style" value={settings.dateStyle} onchange={(e) => (settings.dateStyle = e.currentTarget.value as DateStyle)}>
 			{#each DATE_STYLES as style (style)}
 				<option value={style}>{style} ({formatDateAs(sample, style)})</option>
 			{/each}
 		</select>
-		<p class="muted note">On this device only.</p>
-		<hr />
-		<h3>Days</h3>
-		<label for="day-start">New day starts at</label>
-		<select id="day-start" disabled={busy} value={workspace.data.preferences.dayStart} onchange={(e) => setPreference({ dayStart: Number(e.currentTarget.value) })}>
-			{#each DAY_STARTS as minutes (minutes)}
-				<option value={minutes}>{time(minutes)}</option>
-			{/each}
-		</select>
-		<label for="week-start">Week starts on</label>
-		<select id="week-start" disabled={busy} value={workspace.data.preferences.weekStart} onchange={(e) => setPreference({ weekStart: e.currentTarget.value === '7' ? 7 : 1 })}>
-			<option value={1}>Monday</option>
-			<option value={7}>Sunday</option>
-		</select>
-		<p class="muted note">For all synced devices.</p>
-		{#if preferenceFailure}<p class="error" role="alert">{preferenceFailure}</p>{/if}
-		<hr />
-		<Devices {sync} formatDate={(ms) => formatDay(Math.floor(ms / 1000) as UtcSeconds)} />
-		<hr />
-		<h3>Data</h3>
-		<div class="button-row">
-			<button type="button" disabled={busy} title={displayKeys('Mod+o')} onclick={onimport}>Import</button>
-			<button type="button" disabled={busy} title={displayKeys('Mod+s')} onclick={onexport}>Export</button>
-			<button type="button" class="danger" disabled={(busy && !loadFailed) || sync.enabled} onclick={() => (confirmingClear = true)}>Clear data…</button>
-		</div>
-		{#if sync.enabled}<p class="muted file">To clear the data, turn off sync first.</p>{/if}
-		{#if workspace.fileName}<p class="muted file">Last file: <span class="name">{workspace.fileName}</span></p>{/if}
-		{#if isDesktop}
-			<h4>Backup file</h4>
-			<div class="backup">
-				{#if settings.backupPath}
-					<code class="path">{settings.backupPath}</code>
-					<div class="row">
-						<button type="button" onclick={() => void chooseBackup()}>Change…</button>
-						<button type="button" onclick={() => void workspace.setBackupPath(null)}>Turn off</button>
-					</div>
-				{:else}
-					<div class="row"><button type="button" onclick={() => void chooseBackup()}>Choose…</button></div>
-				{/if}
-				{#if failure ?? workspace.backupError}<p class="error" role="alert">{failure ?? workspace.backupError}</p>{/if}
-				<p class="muted">
-					Updated a few seconds after each change. To restore it, import it.
-				</p>
-			</div>
-		{/if}
-		{#if location}
-			{#await location then where}
-				{#if where}
-					<p class="muted where">
-						{where.portable ? 'Data folder (portable):' : 'Data folder:'}
-						<code>{where.path}</code>
-					</p>
-				{/if}
-			{/await}
-		{/if}
-		<hr />
-		<h3>App</h3>
-		<AppSection {updates} />
-		<div class="buttons"><button type="button" class="primary" onclick={onclose}>Done</button></div>
-	</div>
-</Modal>
-
-{#if confirmingClear}
-	<Modal title="Clear data?" compact onclose={() => (confirmingClear = false)}>
-		<p class="ask">Deletes all habits and entries on this device. Other devices keep theirs{isDesktop && settings.backupPath ? ', and so does the backup file' : ''}. Export first to keep a copy.</p>
-		<div class="buttons">
-			<button type="button" onclick={() => (confirmingClear = false)}>Cancel</button>
-			<button type="button" class="primary danger" onclick={onclear}>Clear data</button>
-		</div>
-	</Modal>
-{/if}
-
-<style>
-	.settings {
-		display: grid;
-		gap: 0.5rem;
-	}
-	.muted,
-	label {
-		color: var(--muted);
-	}
-	.muted {
-		font-size: 0.85rem;
-		margin: 0.5rem 0 0;
-	}
-	.note {
-		margin: 0 0 0.5rem;
-	}
-	h3 {
-		margin: 0;
-		font-size: 1.1rem;
-	}
-	h4 {
-		margin: 0.75rem 0 0;
-		font-size: 1rem;
-	}
-	.file {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
-	.backup {
-		display: grid;
-		gap: 0.5rem;
-	}
-	.row {
-		display: flex;
-		gap: 0.5rem;
-	}
-	.path,
-	.where code {
-		/* (copyable, unlike the rest of the app) */
-		-webkit-user-select: all;
-		user-select: all;
-		overflow-wrap: anywhere;
-	}
-	.error {
-		color: var(--negative);
-		margin: 0;
-	}
-	hr {
-		width: 100%;
-		margin: 0.75rem 0 0.25rem;
-		border: none;
-		border-top: 1px solid var(--border);
-	}
-	.where code {
-		overflow-wrap: anywhere;
-	}
-	.buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 0.5rem;
-	}
-	.ask {
-		margin: 0;
-	}
-</style>
+		<!-- ("On this device only." is in the theme's note above, for all of Appearance) -->
+	{/snippet}
+	<DaysSection dayStart={workspace.data.preferences.dayStart} weekStart={workspace.data.preferences.weekStart} dayStarts={DAY_STARTS} disabled={busy} onchange={changeDays} />
+</SettingsDialog>
