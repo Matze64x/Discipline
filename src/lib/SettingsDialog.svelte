@@ -1,7 +1,7 @@
 <!--
 	Settings: Keel's dialog (keel/settings: Appearance, Devices, Data, App in every app's order) with
 	Discipline's parts: the date format under Appearance (this device) and Days (part of the data,
-	so every synced device counts days alike; undoable). Changes apply at once.
+	so every synced device counts days alike; not undoable). Changes apply at once.
 -->
 <script lang="ts">
 	import { DATE_STYLES, DAY_STARTS, formatDateAs, setPreferences, today, type DateStyle, type UtcSeconds } from '../core';
@@ -39,7 +39,10 @@
 	const sample = today();
 
 	const changeDays = (changes: DaysChange) =>
-		workspace.edit(changes.dayStart !== undefined ? 'Change the day start' : 'Change the week start', (d, now) => setPreferences(d, changes, now));
+		workspace.edit(changes.dayStart !== undefined ? 'Change the day start' : 'Change the week start', (d, now) => setPreferences(d, changes, now), {
+			// (choosing the old value again undoes it: no Mod+Z step; user 2026-12-07)
+			undoable: false,
+		});
 </script>
 
 <SettingsDialog

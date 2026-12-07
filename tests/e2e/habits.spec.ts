@@ -316,10 +316,8 @@ test('day and week start: part of the data; a device’s old values move over on
 	await settings.getByLabel('New day starts at').selectOption('00:00');
 	await page.keyboard.press('Escape');
 	await expect(shownDay(page)).toHaveAccessibleName(/^Tue 24\.11\./);
-	// Ctrl+Z undoes it like any change
+	// not undoable (choosing the old value again undoes it): Ctrl+Z leaves it
 	await keys(page, 'Control+z');
-	await expect(shownDay(page)).toHaveAccessibleName(/^Mon 23\.11\./);
-	await keys(page, 'Control+Shift+z');
 	await expect(shownDay(page)).toHaveAccessibleName(/^Tue 24\.11\./);
 	await page.reload();
 	await waitForApp(page);
