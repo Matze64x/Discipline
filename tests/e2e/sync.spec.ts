@@ -98,6 +98,37 @@ const dayRow = (page: Page, name: string) =>
 	page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ has: page.locator('.name').getByText(name, { exact: false }).filter({ hasText: new RegExp(`^${name}( \\((not )?done\\))?$`) }) });
 const habit = (page: Page, name: string) => habits(page).filter({ has: page.locator('.name').getByText(name, { exact: true }) });
 
+/** What the last sync manager found unrelated about a peer (both data sets), or null */
+const unrelated = (page: Page, peer: string) =>
+	page.evaluate((peer) => (window as never as { __managers: { unrelated: Record<string, unknown> }[] }).__managers.at(-1)!.unrelated[peer] ?? null, peer);
+/** The workspace's data set */
+const dataset = (page: Page) => page.evaluate(() => (window as never as { __disciplineTest: { workspace: { dataset: unknown } } }).__disciplineTest.workspace.dataset);
+
+/** The stored workspace value (idb-keyval's default store); `change` then changes it */
+const stored = (page: Page, change?: 'drop dataset') =>
+	page.evaluate(async (change) => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('keyval-store');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const transaction = db.transaction('keyval', 'readwrite');
+		const store = transaction.objectStore('keyval');
+		const value = await new Promise<Record<string, unknown>>((resolve) => {
+			const request = store.get('discipline-workspace-v1');
+			request.onsuccess = () => resolve(request.result as Record<string, unknown>);
+		});
+		// (as it was: before the change)
+		const before = { ...value };
+		if (change === 'drop dataset') {
+			delete value['dataset'];
+			store.put(value, 'discipline-workspace-v1');
+		}
+		await new Promise((resolve) => (transaction.oncomplete = resolve));
+		db.close();
+		return before;
+	}, change);
+
 test('two devices sync additions, edits and deletions both ways, and keep their base across restarts', async ({ browser }) => {
 	const pcContext = await browser.newContext();
 	const phoneContext = await browser.newContext();
@@ -108,10 +139,19 @@ test('two devices sync additions, edits and deletions both ways, and keep their 
 	await addHabit(phone.page, 'Added on the phone');
 	await connect(pc, phone);
 
-	// first sync: both sides combined
+	// both have data and never synced: their data sets aren't related, nothing is merged until the
+	// user chooses to combine them (on either device; here the phone)
+	await expect.poll(() => unrelated(pc.page, 'phone-1')).toEqual({ theirs: { id: expect.any(String), name: 'phone-1', renamedAt: 0 }, mine: { id: expect.any(String), name: 'pc-1', renamedAt: 0 } });
+	await expect.poll(() => unrelated(phone.page, 'pc-1')).not.toBe(null);
+	await expect(habits(pc.page)).toHaveCount(3);
+	await expect(habits(phone.page)).toHaveCount(1);
+	await phone.page.evaluate(() => (window as never as { __managers: { combine(id: string): void }[] }).__managers.at(-1)!.combine('pc-1'));
+
+	// combined: both sides have everything, in one data set
 	await expect(habits(pc.page)).toHaveCount(4);
 	await expect(habits(phone.page)).toHaveCount(4);
 	await expect(phone.page.getByRole('status')).toContainText('Synced with pc-1');
+	expect(await dataset(phone.page)).toEqual(await dataset(pc.page));
 
 	// a check-off on the phone reaches the PC
 	await phone.page.getByRole('button', { name: 'Today', exact: true }).click();
@@ -181,6 +221,58 @@ test('clearing the data on one device deletes nothing elsewhere: the next sync b
 	await connect(pc, phone);
 	await expect(habits(phone.page)).toHaveCount(3);
 	await expect(habits(pc.page)).toHaveCount(3);
+
+	await pcContext.close();
+	await phoneContext.close();
+});
+
+test('one side without data joins the other’s data set without asking', async ({ browser }) => {
+	const pcContext = await browser.newContext();
+	const phoneContext = await browser.newContext();
+	const pc = await openDevice(pcContext, 'pc-1', 'pc');
+	const phone = await openDevice(phoneContext, 'phone-1', 'phone');
+	await importFixture(pc.page);
+	await connect(pc, phone);
+	await expect(habits(phone.page)).toHaveCount(3);
+	expect(await dataset(pc.page)).toMatchObject({ name: 'pc-1' });
+	expect(await dataset(phone.page)).toEqual(await dataset(pc.page));
+	expect(await unrelated(phone.page, 'pc-1')).toBe(null);
+
+	await pcContext.close();
+	await phoneContext.close();
+});
+
+test('upgrade: data stored without a data set loads; devices that synced before keep syncing without asking', async ({ browser }) => {
+	const pcContext = await browser.newContext();
+	const phoneContext = await browser.newContext();
+	const pc = await openDevice(pcContext, 'pc-1', 'pc');
+	const phone = await openDevice(phoneContext, 'phone-1', 'phone');
+	await importFixture(pc.page);
+	await connect(pc, phone);
+	await expect(habits(phone.page)).toHaveCount(3);
+
+	// both as stored by the version before data sets: synced (a base each), no `dataset`
+	for (const page of [pc.page, phone.page]) {
+		expect(await stored(page, 'drop dataset')).toHaveProperty('dataset');
+		await page.reload();
+		await waitForApp(page);
+		await page.getByRole('button', { name: 'Habits', exact: true }).click();
+		await expect(habits(page)).toHaveCount(3);
+		expect(await dataset(page)).toBe(null);
+		expect(await stored(page)).not.toHaveProperty('dataset');
+	}
+
+	// both changed apart, then updated: they sync as before, and now share one data set
+	await addHabit(pc.page, 'Added on the PC');
+	await addHabit(phone.page, 'Added on the phone');
+	await connect(pc, phone);
+	await expect(habits(pc.page)).toHaveCount(5);
+	await expect(habits(phone.page)).toHaveCount(5);
+	expect(await unrelated(pc.page, 'phone-1')).toBe(null);
+	expect(await unrelated(phone.page, 'pc-1')).toBe(null);
+	await expect.poll(() => dataset(phone.page)).toEqual(await dataset(pc.page));
+	expect(await dataset(pc.page)).not.toBe(null);
+	expect(await stored(pc.page)).toMatchObject({ dataset: await dataset(pc.page) });
 
 	await pcContext.close();
 	await phoneContext.close();

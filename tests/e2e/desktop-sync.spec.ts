@@ -9,7 +9,7 @@ import { waitForApp, fileAction } from './app';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
-import type { DeviceInfo, PeerSession as Session, StoredBase, SyncMessage } from 'keel/sync/core';
+import type { Dataset, DeviceInfo, PeerSession as Session, StoredBase, SyncMessage } from 'keel/sync/core';
 import { addHabit, EMPTY_DATA, syncFormat, type DisciplineData, type CivilDate, type HabitDraft, type ChangeSummary, type UtcSeconds } from '../../src/core';
 
 // (keel/sync is TypeScript in node_modules: Node loads it only through Vite)
@@ -131,8 +131,10 @@ class Phone {
 	errors: string[] = [];
 	/** Messages to the PC go one after the other (separate page calls could overtake each other) */
 	#chain: Promise<unknown> = Promise.resolve();
+	/** Its data set, if it's on a version with data sets (`withDataset`) */
+	dataset: Dataset | null = null;
 
-	constructor(page: Page, conn: number, self: DeviceInfo = { id: PHONE_ID, name: 'My iPhone', kind: 'phone' }) {
+	constructor(page: Page, conn: number, self: DeviceInfo = { id: PHONE_ID, name: 'My iPhone', kind: 'phone' }, { withDataset = false } = {}) {
 		this.session = new PeerSession({
 			format: syncFormat,
 			appName: 'Discipline',
@@ -145,8 +147,15 @@ class Phone {
 					const r = change(this.working, this.bases.get(peer) ?? null);
 					this.working = r.working;
 					if (r.base) this.bases.set(peer, r.base);
+					if (r.dataset) this.dataset = r.dataset;
 					return r.value;
 				},
+				...(withDataset
+					? {
+							ensureDataset: async (name: string) => (this.dataset ??= { id: 'phone-set', name, renamedAt: 0 }),
+							isEmpty: (d: DisciplineData) => d.habits.length + d.entries.length === 0,
+						}
+					: {}),
 			},
 			// (a message still on its way when the test ends goes nowhere)
 			send: (message) => void (this.#chain = this.#chain.then(() => emit(page, 'sync-message', { conn, text: JSON.stringify(message) })).catch(() => undefined)),
@@ -230,6 +239,45 @@ test('a connected phone syncs with the PC both ways, in order, and the header sa
 	// the phone goes away
 	await emit(page, 'sync-closed', 7);
 	await expect(syncState(page)).toHaveText('Sync on');
+	expect(phone.errors).toEqual([]);
+});
+
+test('a phone with another data set: nothing merged, Settings says so with both names; Combine merges them', async ({ page }) => {
+	await importFixture(page);
+	// this PC's data set gets the user's name (Settings → Data)
+	const settings = await openDevices(page);
+	const data = settings.getByRole('region', { name: 'Data', exact: true });
+	await expect(data.getByLabel('Data set')).toHaveValue('');
+	await data.getByLabel('Data set').fill('Personal');
+	await data.getByRole('button', { name: 'Rename' }).click();
+	await expect(data.getByRole('button', { name: 'Rename' })).toBeDisabled();
+	await expect(data.getByLabel('Data set')).toHaveValue('Personal');
+	await page.keyboard.press('Escape');
+
+	await page.evaluate((id) => (window as never as { fake: Fake }).fake.phones.push({ id, name: 'Her iPhone', pairedAt: 0 }), PHONE_ID);
+	await emit(page, 'sync-paired', { phoneId: PHONE_ID, phoneName: 'Her iPhone' });
+	await turnOn(page);
+	const phone = new Phone(page, 7, { id: PHONE_ID, name: 'Her iPhone', kind: 'phone' }, { withDataset: true });
+	phone.working = addHabit(EMPTY_DATA, draft('Hers'), 1_900_000_000 as UtcSeconds).data;
+	await page.exposeBinding('__toPhone', async (_source, _conn: number, text: string) => phone.session.receive(JSON.parse(text) as SyncMessage));
+	await emit(page, 'sync-connected', { conn: 7, peerId: PHONE_ID, peerName: 'Her iPhone', kind: 'phone' });
+	phone.session.start();
+
+	const devices = await openDevices(page);
+	await expect(devices).toContainText('Her iPhone has another Discipline data set (“Her iPhone”; this one is “Personal”). Syncing would combine them.');
+	await expect(habits(page)).toHaveCount(3);
+	expect(phone.working.habits).toHaveLength(1);
+
+	// asked twice: it can't be undone
+	await devices.getByRole('button', { name: 'Combine data sets' }).click();
+	expect(phone.working.habits).toHaveLength(1);
+	await devices.getByRole('button', { name: 'Combine for good' }).click();
+	await expect.poll(() => phone.working.habits.length).toBe(4);
+	await expect(habits(page)).toHaveCount(4);
+	await expect(devices.getByRole('button', { name: 'Combine data sets' })).toHaveCount(0);
+	await expect(devices).not.toContainText('another Discipline data set');
+	// one data set now, with the newer name (this PC's, given by the user)
+	expect(phone.dataset?.name).toBe('Personal');
 	expect(phone.errors).toEqual([]);
 });
 
