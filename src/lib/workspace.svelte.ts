@@ -9,7 +9,7 @@ import { Workspace as KeelWorkspace, type ImportCandidate as KeelImportCandidate
 import { EMPTY_DATA, nowUtcSeconds, parseDiscipline, planImport, serializeDiscipline, type DisciplineData, type ImportPlan, type UtcSeconds } from '../core';
 import { hashText } from 'keel/sync';
 import { files } from './desktop';
-import { settings } from './settings.svelte';
+import { keelSettings } from './keel-settings';
 
 export type ImportCandidate = KeelImportCandidate<DisciplineData, ImportPlan>;
 
@@ -35,7 +35,8 @@ export class Workspace extends KeelWorkspace<DisciplineData, ImportPlan, UtcSeco
 				// the day and week start stay, if the data could be read (null: it couldn't)
 				cleared: (current) => (current === null || current.preferences === EMPTY_DATA.preferences ? EMPTY_DATA : { ...EMPTY_DATA, preferences: current.preferences }),
 			},
-			backupPath: { get: () => settings.backupPath, set: (p) => (settings.backupPath = p) },
+			// (Keel's setting: Keel's desktop app changes it too)
+			backupPath: keelSettings.backupPathSetting,
 		});
 	}
 }

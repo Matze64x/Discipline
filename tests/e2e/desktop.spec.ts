@@ -25,6 +25,12 @@ interface Fake {
 	/** The answer to the next "replace?" question */
 	replace: boolean;
 	asked: string[];
+	/** keel-settings.json in the data folder (null: none yet) */
+	keelSettings: string | null;
+	/** What was written to it, in order */
+	keelSettingsWrites: string[];
+	/** Reading keel-settings.json fails (e.g. a version without the command) */
+	failKeelSettings: boolean;
 	fire(event: string): void;
 	save(): void;
 }
@@ -45,6 +51,9 @@ async function installFakeTauri(page: Page) {
 				destroyed: false,
 				replace: true,
 				asked: [] as string[],
+				keelSettings: null as string | null,
+				keelSettingsWrites: [] as string[],
+				failKeelSettings: false,
 				...(stored ? JSON.parse(stored) : {}),
 				fire: (event: string) => listeners.forEach((name, id) => name === event && callbacks[id]?.({ event, id, payload: null })),
 				save: () => sessionStorage.setItem('fake', JSON.stringify(fake)),
@@ -71,6 +80,18 @@ async function installFakeTauri(page: Page) {
 					fake.save();
 				},
 				data_location: () => ['/home/me/Discipline-data', true],
+				keel_settings_read: () => {
+					if (fake.failKeelSettings) throw 'unknown command keel_settings_read';
+					return fake.keelSettings;
+				},
+				keel_settings_write: ({ text }) => {
+					fake.keelSettings = text as string;
+					fake.keelSettingsWrites.push(text as string);
+					fake.save();
+				},
+				// an installed copy (it updates itself: Settings → App has the Updates choice), up to date
+				updater_status: () => ({ mode: 'installed', version: '2026.1201.1', problem: null }),
+				updater_check: () => null,
 				'plugin:event|listen': ({ event, handler }) => (listeners.set(handler as number, event as string), handler),
 				'plugin:event|unlisten': ({ eventId }) => void listeners.delete(eventId as number),
 				'plugin:window|destroy': () => {
@@ -312,4 +333,43 @@ test('a name typed without .json still asks before replacing that file', async (
 	await onFake(page, 'fake.replace = true');
 	await fileAction(page, 'Export');
 	await expect.poll(() => habitsIn(page, '/home/user/Sync/phone.json')).toBe(3);
+});
+
+/** This device's own settings as an older version stored them (localStorage), with keel-settings.json as given; then a restart */
+async function restartWith(page: Page, own: Record<string, unknown>, file: string | null, { failRead = false } = {}) {
+	await page.evaluate((own) => localStorage.setItem('discipline-settings-v1', JSON.stringify(own)), own);
+	await onFake(page, 'fake.keelSettings = arg.file; fake.keelSettingsWrites = []; fake.failKeelSettings = arg.failRead', { file, failRead });
+	await page.reload();
+	await waitForApp(page);
+}
+const updatesChoice = async (page: Page) => {
+	await page.getByRole('button', { name: 'Settings' }).click();
+	return page.getByRole('dialog', { name: 'Settings' }).getByRole('radiogroup', { name: 'Updates' });
+};
+
+test('upgrade: the first start with Keel’s settings writes keel-settings.json from this device’s settings', async ({ page }) => {
+	await restartWith(page, { updates: 'ask', backupPath: BACKUP }, null);
+	await expect.poll(async () => (await fakeState(page)).keelSettingsWrites.map((t) => JSON.parse(t) as unknown)).toEqual([{ updates: 'ask', backupPath: BACKUP }]);
+	await expect((await updatesChoice(page)).getByRole('radio', { name: 'Manual' })).toBeChecked();
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toContainText(BACKUP);
+});
+
+test('keel-settings.json changed while the app was closed (by Keel’s desktop app): its values win', async ({ page }) => {
+	await restartWith(page, { updates: 'auto', backupPath: BACKUP }, JSON.stringify({ updates: 'ask', backupPath: null, fromNewerKeel: 1 }));
+	await expect((await updatesChoice(page)).getByRole('radio', { name: 'Manual' })).toBeChecked();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await expect(settings.getByRole('button', { name: 'Choose…' })).toBeVisible();
+	await expect(settings).not.toContainText(BACKUP);
+	// this device's own settings follow (the mirror a start reads)
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('discipline-settings-v1')!) as unknown)).toMatchObject({ updates: 'ask', backupPath: null });
+
+	// a change here goes into the file, keeping what a newer Keel wrote
+	await settings.getByRole('radiogroup', { name: 'Updates' }).getByText('Automatic').click();
+	await expect.poll(async () => JSON.parse((await fakeState(page)).keelSettings!) as unknown).toEqual({ updates: 'auto', backupPath: null, fromNewerKeel: 1 });
+});
+
+test('keel-settings.json can’t be read: this device’s own settings apply', async ({ page }) => {
+	await restartWith(page, { updates: 'ask', backupPath: BACKUP }, null, { failRead: true });
+	await expect((await updatesChoice(page)).getByRole('radio', { name: 'Manual' })).toBeChecked();
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toContainText(BACKUP);
 });

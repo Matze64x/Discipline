@@ -14,6 +14,7 @@
 	import { clock } from './lib/clock.svelte';
 	import { forgetOldPreferences, oldPreferences, settings } from './lib/settings.svelte';
 	import { updates } from './lib/updates.svelte';
+	import { keelSettings } from './lib/keel-settings';
 
 	const SECTIONS = [
 		{ id: 'today', label: 'Today', keys: 'g t' },
@@ -43,9 +44,12 @@
 	// production builds)
 	if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES, log } });
 	let loadError = $state<string | null>(null);
+	// Keel's settings (desktop: keel-settings.json) first: the workspace and the updates read them
+	// when they start (never throws)
+	const keelSettingsLoaded = keelSettings.load();
 	$effect(() => {
-		const stop = workspace
-			.start()
+		const stop = keelSettingsLoaded
+			.then(() => workspace.start())
 			.then(async (stopWorkspace) => {
 				await movePreferencesIntoData();
 				// syncing starts once the data is loaded
@@ -68,7 +72,7 @@
 	// the installed web app: its service worker, and new versions (see updates.svelte.ts)
 	$effect(() => {
 		// ("Update" restarts the desktop app without its close handler: the backup is written first)
-		const stop = updates.start(() => workspace.settled().then(() => workspace.flushBackup()));
+		const stop = keelSettingsLoaded.then(() => updates.start(() => workspace.settled().then(() => workspace.flushBackup())));
 		return () => void stop.then((f) => f());
 	});
 	/** "New version available" was closed (until the next start) */
