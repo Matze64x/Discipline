@@ -31,6 +31,10 @@ interface Fake {
 	keelSettingsWrites: string[];
 	/** Reading keel-settings.json fails (e.g. a version without the command) */
 	failKeelSettings: boolean;
+	/** The crate's file store (keys → JSON text; null: none yet); off: no store commands (a version before it: IndexedDB) */
+	fileStore: boolean;
+	store: Record<string, string> | null;
+	revisions: Record<string, number>;
 	fire(event: string): void;
 	save(): void;
 }
@@ -54,6 +58,9 @@ async function installFakeTauri(page: Page) {
 				keelSettings: null as string | null,
 				keelSettingsWrites: [] as string[],
 				failKeelSettings: false,
+				fileStore: false,
+				store: null as Record<string, string> | null,
+				revisions: {} as Record<string, number>,
 				...(stored ? JSON.parse(stored) : {}),
 				fire: (event: string) => listeners.forEach((name, id) => name === event && callbacks[id]?.({ event, id, payload: null })),
 				save: () => sessionStorage.setItem('fake', JSON.stringify(fake)),
@@ -88,6 +95,38 @@ async function installFakeTauri(page: Page) {
 					fake.keelSettings = text as string;
 					fake.keelSettingsWrites.push(text as string);
 					fake.save();
+				},
+				// (the crate's desktop::store, as Keel's workspace-desktop.spec.ts fakes it: ops in order, the revision check)
+				workspace_open: () => {
+					if (!fake.fileStore) throw 'unknown command workspace_open';
+					return { fresh: fake.store === null };
+				},
+				workspace_read: ({ keys, prefixes }) => {
+					const s = fake.store ?? {};
+					return {
+						values: Object.fromEntries((keys as string[]).filter((k) => k in s).map((k) => [k, s[k]])),
+						ranges: Object.fromEntries((prefixes as string[]).map((p) => [p, Object.entries(s).filter(([k]) => k.startsWith(p))])),
+					};
+				},
+				workspace_commit: ({ check, ops }) => {
+					const s = { ...(fake.store ?? {}) };
+					const r = { ...fake.revisions };
+					const { key, revision } = check as { key: string; revision: number };
+					if ((r[key] ?? 0) !== revision) throw 'keel:stale';
+					for (const op of ops as ({ put: string; value: string; revision?: number } | { delete: string } | { deletePrefix: string })[]) {
+						if ('put' in op) {
+							s[op.put] = op.value;
+							if (op.revision === undefined) delete r[op.put];
+							else r[op.put] = op.revision;
+						} else if ('delete' in op) {
+							delete s[op.delete];
+							delete r[op.delete];
+						} else for (const k of Object.keys(s)) if (k.startsWith(op.deletePrefix)) (delete s[k], delete r[k]);
+					}
+					fake.store = s;
+					fake.revisions = r;
+					fake.save();
+					return null;
 				},
 				// an installed copy (it updates itself: Settings → App has the Updates choice), up to date
 				updater_status: () => ({ mode: 'installed', version: '2026.1201.1', problem: null }),
@@ -372,4 +411,46 @@ test('keel-settings.json can’t be read: this device’s own settings apply', a
 	await restartWith(page, { updates: 'ask', backupPath: BACKUP }, null, { failRead: true });
 	await expect((await updatesChoice(page)).getByRole('radio', { name: 'Manual' })).toBeChecked();
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toContainText(BACKUP);
+});
+
+/** The browser storage's keys (idb-keyval's default store) */
+const browserKeys = (page: Page) =>
+	page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open('keyval-store');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const keys = await new Promise<IDBValidKey[]>((resolve) => {
+			const request = db.transaction('keyval').objectStore('keyval').getAllKeys();
+			request.onsuccess = () => resolve(request.result);
+		});
+		db.close();
+		return keys.map(String);
+	});
+
+test('upgrade: the data moves from the browser storage into the data folder’s files once, and stays there', async ({ page }) => {
+	// a version before the file store: the data in IndexedDB
+	await importFile(page);
+	await addHabit(page, 'Before the file store');
+	await expect(habitList(page).getByRole('option')).toHaveCount(4);
+
+	await onFake(page, 'fake.fileStore = true');
+	await page.reload();
+	await waitForApp(page);
+	await page.getByRole('button', { name: 'Habits', exact: true }).click();
+	await expect(habitList(page).getByRole('option')).toHaveCount(4);
+	await expect(habitList(page)).toContainText('Before the file store');
+	// copied under the same key; the browser storage keeps its copy, marked as moved
+	expect((await fakeState(page)).store!['discipline-workspace-v1']).toContain('Before the file store');
+	expect(await browserKeys(page)).toEqual(expect.arrayContaining(['discipline-workspace-v1', 'discipline-workspace-v1:moved-to-files']));
+
+	// changes go into the files, and a restart doesn't copy the browser storage again
+	await addHabit(page, 'In the files');
+	await expect.poll(async () => (await fakeState(page)).store!['discipline-workspace-v1']).toContain('In the files');
+	await page.reload();
+	await waitForApp(page);
+	await page.getByRole('button', { name: 'Habits', exact: true }).click();
+	await expect(habitList(page).getByRole('option')).toHaveCount(5);
+	await expect(habitList(page)).toContainText('In the files');
 });

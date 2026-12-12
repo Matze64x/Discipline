@@ -1,4 +1,5 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { keelModule } from 'keel/module/vite';
 import { appVersion, pwaOptions } from 'keel/updates/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
@@ -40,6 +41,9 @@ export default defineConfig({
 				},
 			}),
 		),
+		// keel-module.js: Discipline's data format, merge and names for Keel's desktop app, which syncs
+		// in the app's place while it's closed (the desktop app writes it into its data folder at start)
+		keelModule('src/keel-module.ts'),
 	],
 	test: {
 		include: ['tests/**/*.test.ts'],
