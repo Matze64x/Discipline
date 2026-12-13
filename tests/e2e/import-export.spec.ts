@@ -318,4 +318,9 @@ test('the phone’s pairings and last syncs load from their literal keys', async
 	await expect(settings.getByText('Seeded PC')).toBeVisible();
 	await expect(settings).toContainText('synced 3 h ago');
 	await expect(settings.getByLabel('Name', { exact: true })).toHaveValue('Seeded phone');
+	// a pairing stored before Keel e1e70b7 has only ip and port: they become its one address
+	await settings.getByRole('button', { name: 'Details' }).click();
+	const details = settings.getByRole('group', { name: 'Details of Seeded PC' });
+	await expect(details.locator('.address')).toHaveText(['192.168.1.20:47680']);
+	await expect(details).toContainText('never used');
 });
