@@ -161,10 +161,10 @@ test('two devices sync additions, edits and deletions both ways, and keep their 
 	for (const page of [phone.page, pc.page]) await page.getByRole('button', { name: 'Habits', exact: true }).click();
 
 	// the week start is shared: changed on the phone, the PC counts weeks alike
-	const phoneSettings = await openSettings(phone.page);
+	const phoneSettings = await openSettings(phone.page, 'Days');
 	await phoneSettings.getByLabel('Week starts on').selectOption('Sunday');
 	await phone.page.keyboard.press('Escape');
-	await expect((await openSettings(pc.page)).getByLabel('Week starts on')).toHaveValue('7');
+	await expect((await openSettings(pc.page, 'Days')).getByLabel('Week starts on')).toHaveValue('7');
 	await pc.page.keyboard.press('Escape');
 
 	// an edit on the phone reaches the PC
@@ -213,7 +213,7 @@ test('clearing the data on one device deletes nothing elsewhere: the next sync b
 	await pc.page.reload();
 	for (const page of [phone.page, pc.page]) await page.getByRole('button', { name: 'Habits', exact: true }).click();
 	await expect(habits(phone.page)).toHaveCount(3);
-	const settings = await openSettings(phone.page);
+	const settings = await openSettings(phone.page, 'Data');
 	await settings.getByRole('button', { name: 'Clear data…' }).click();
 	await phone.page.getByRole('dialog', { name: 'Clear data?' }).getByRole('button', { name: 'Clear data' }).click();
 	await expect(habits(phone.page)).toHaveCount(0);

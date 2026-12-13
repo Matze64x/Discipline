@@ -26,7 +26,7 @@ test.describe('the system is dark', () => {
 		await expect.poll(() => bg(page)).toBe(BLACK);
 		expect(await themeColor(page)).toBe(BLACK);
 
-		const settings = await openSettings(page);
+		const settings = await openSettings(page, 'Appearance');
 		const theme = settings.getByRole('radiogroup', { name: 'Theme' });
 		await expect(theme.getByRole('radio', { name: 'Automatic' })).toBeChecked();
 		await theme.getByText('Light', { exact: true }).click();
@@ -38,7 +38,7 @@ test.describe('the system is dark', () => {
 		await waitForApp(page);
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 		await expect.poll(() => bg(page)).toBe(LIGHT);
-		await expect((await openSettings(page)).getByRole('radio', { name: 'Light' })).toBeChecked();
+		await expect((await openSettings(page, 'Appearance')).getByRole('radio', { name: 'Light' })).toBeChecked();
 	});
 });
 
@@ -49,7 +49,7 @@ test.describe('the system is light', () => {
 		await page.goto('/');
 		await waitForApp(page);
 		await expect.poll(() => bg(page)).toBe(LIGHT);
-		const theme = (await openSettings(page)).getByRole('radiogroup', { name: 'Theme' });
+		const theme = (await openSettings(page, 'Appearance')).getByRole('radiogroup', { name: 'Theme' });
 		await theme.getByText('Dark', { exact: true }).click();
 		await expect.poll(() => bg(page)).toBe(BLACK);
 		await theme.getByText('Automatic', { exact: true }).click();

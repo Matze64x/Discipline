@@ -5,7 +5,7 @@
  * command and `sync-message` events.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { waitForApp, fileAction } from './app';
+import { fileAction, openSettings, waitForApp } from './app';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
@@ -115,11 +115,8 @@ async function turnOn(page: Page) {
 	await expect.poll(async () => (await fake(page)).calls).toContain('enabled true');
 }
 
-/** Opens Settings, which has the Devices section */
-async function openDevices(page: Page) {
-	await page.getByRole('button', { name: 'Settings' }).click();
-	return page.getByRole('dialog', { name: 'Settings' });
-}
+/** Opens Settings → Sync (the devices) */
+const openDevices = (page: Page) => openSettings(page, 'Sync');
 
 const fake = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((window as never as { fake: Fake }).fake)) as Fake);
 
@@ -245,7 +242,7 @@ test('a connected phone syncs with the PC both ways, in order, and the header sa
 test('a phone with another data set: nothing merged, Settings says so with both names; Combine merges them', async ({ page }) => {
 	await importFixture(page);
 	// this PC's data set gets the user's name (Settings → Data)
-	const settings = await openDevices(page);
+	const settings = await openSettings(page, 'Data');
 	const data = settings.getByRole('region', { name: 'Data', exact: true });
 	await expect(data.getByLabel('Data set')).toHaveValue('');
 	await data.getByLabel('Data set').fill('Personal');

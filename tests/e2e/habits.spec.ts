@@ -309,7 +309,7 @@ test('day and week start: part of the data; a device’s old values move over on
 	// 02:00 with the day starting at 04:00: still the 23rd
 	await open(page, new Date(2026, 10, 24, 2, 0));
 	await expect(shownDay(page)).toHaveAccessibleName(/^Mon 23\.11\./);
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'Days');
 	await expect(settings.getByLabel('New day starts at')).toHaveValue('240');
 	await expect(settings.getByLabel('Week starts on')).toHaveValue('7');
 	// changed here, it's in the data: it stays after a reload, and the old value doesn't come back

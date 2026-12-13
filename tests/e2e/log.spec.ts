@@ -14,7 +14,7 @@ interface TestLog {
 const logInfo = (page: Page, message: string) => page.evaluate((message) => (window as never as { __disciplineTest: { log: TestLog } }).__disciplineTest.log.info('test', message), message);
 
 async function copyLog(page: Page) {
-	const dialog = await openSettings(page);
+	const dialog = await openSettings(page, 'App');
 	await dialog.getByRole('button', { name: 'Copy log' }).click();
 	const notice = page.getByText('Log copied. Paste it into a message.');
 	await expect(notice).toBeInViewport();

@@ -29,7 +29,7 @@ async function openPublished(page: Page) {
 	await waitForApp(page);
 	expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 	// (the app checks for a new version when it starts: let that be done before one is published)
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'App');
 	await settings.getByRole('button', { name: 'Check for updates' }).click();
 	await expect(settings).toContainText('Up to date.');
 	await page.keyboard.press('Escape');
@@ -40,7 +40,7 @@ const publishNext = async (page: Page) => void (await page.request.get(`${server
 
 /** The version the app runs, as the settings show it */
 async function runningVersion(page: Page): Promise<string> {
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'App');
 	const text = (await settings.getByText(/^Version /).textContent()) ?? '';
 	await page.keyboard.press('Escape');
 	return text.endsWith(' next') ? 'next' : 'first';
@@ -53,7 +53,7 @@ const stillOld = (page: Page) => page.evaluate(() => 'beforeUpdate' in window).c
 
 test('the settings show the version and check for updates', async ({ page }) => {
 	await openPublished(page);
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'App');
 	// (never "unknown": then version.json always matches, and no update is ever seen)
 	await expect(settings.getByText(/^Version /)).toHaveText(/^Version \d{4}-\d{2}-\d{2} [0-9a-f]+$/);
 	await settings.getByRole('button', { name: 'Check for updates' }).click();
@@ -63,7 +63,7 @@ test('the settings show the version and check for updates', async ({ page }) => 
 test('manual updates: a new version waits until Update, then takes over', async ({ context }) => {
 	let page = await context.newPage();
 	await openPublished(page);
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'App');
 	await settings.getByText('Manual', { exact: true }).click();
 	await publishNext(page);
 	// (the app may notice the new version by itself first: the button then says Update)
@@ -100,12 +100,12 @@ test('manual updates: a new version waits until Update, then takes over', async 
 	await waitForApp(page);
 	expect(await runningVersion(page)).toBe('next');
 	await expect(updateNotice(page)).toHaveCount(0);
-	await expect((await openSettings(page)).getByLabel('Manual', { exact: true })).toBeChecked();
+	await expect((await openSettings(page, 'App')).getByLabel('Manual', { exact: true })).toBeChecked();
 });
 
 test('manual: Update tapped while the server still has the old service worker (just published): it keeps trying', async ({ page }) => {
 	await openPublished(page);
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'App');
 	await settings.getByText('Manual', { exact: true }).click();
 	// version.json is new at once, sw.js only 4 s later: longer than until Update's first try (at
 	// most the guard below, 2 s), so code that tries once (then waits 60 s) fails the poll below
@@ -127,8 +127,12 @@ test('manual: Update tapped while the server still has the old service worker (j
 test('automatic: a new version installs in the background and takes over when the app is hidden', async ({ page }) => {
 	await openPublished(page);
 	await publishNext(page);
-	const settings = await openSettings(page);
-	await settings.getByRole('button', { name: 'Check for updates' }).click();
+	const settings = await openSettings(page, 'App');
+	// (the app may notice the new version by itself first: the button is then replaced)
+	await settings
+		.getByRole('button', { name: 'Check for updates' })
+		.click({ timeout: 5000 })
+		.catch(() => undefined);
 	await page.keyboard.press('Escape');
 	// downloaded and waiting, while the app is in use; no notice
 	await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null), { timeout: 30_000 }).toBe(true);

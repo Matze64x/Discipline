@@ -146,7 +146,7 @@ const noHabits = (page: Page) => page.getByRole('listbox', { name: 'Habits of th
 test('clear data: asks first, deletes the habits here, with no undo; not while syncing; the preferences stay', async ({ page }) => {
 	await page.goto('/');
 	// (a preference first: the import right before clearing can still be undone)
-	let settings = await openSettings(page);
+	let settings = await openSettings(page, 'Days');
 	await settings.getByLabel('Week starts on').selectOption('Sunday');
 	await page.keyboard.press('Escape');
 	await expect(settings).toBeHidden();
@@ -156,7 +156,7 @@ test('clear data: asks first, deletes the habits here, with no undo; not while s
 
 	// canceled: nothing happens
 	await expect(undoImportButton(page)).toBeVisible();
-	settings = await openSettings(page);
+	settings = await openSettings(page, 'Data');
 	await settings.getByRole('button', { name: 'Clear data…' }).click();
 	const confirm = page.getByRole('dialog', { name: 'Clear data?' });
 	await confirm.getByRole('button', { name: 'Cancel' }).click();
@@ -182,7 +182,7 @@ test('clear data: asks first, deletes the habits here, with no undo; not while s
 	await expect(undoImportButton(page)).toBeHidden();
 	await page.reload();
 	await expect(noHabits(page)).toBeVisible();
-	settings = await openSettings(page);
+	settings = await openSettings(page, 'Days');
 	await expect(settings.getByLabel('Week starts on')).toHaveValue('7');
 });
 
@@ -208,7 +208,7 @@ test("data from a newer version: update the app, clearing isn't offered", async 
 	await page.reload();
 	await expect(page.getByRole('alert')).toContainText('newer version of Discipline');
 	await expect(page.getByRole('alert')).not.toContainText('clear it');
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'Data');
 	await expect(settings.getByRole('button', { name: 'Clear data…' })).toBeDisabled();
 });
 
@@ -220,7 +220,7 @@ test('stored data the app can no longer read (an old format) can be cleared to s
 	await expect(page.getByRole('alert')).toContainText("Your data can't be loaded");
 	await expect(page.getByRole('alert')).toContainText('To start over, clear it in Settings.');
 
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'Data');
 	await expect(settings.getByRole('button', { name: 'Import' })).toBeDisabled();
 	await settings.getByRole('button', { name: 'Clear data…' }).click();
 	// (the app reloads after clearing unreadable data: wait for that, not inside the checks' timeout)
@@ -286,7 +286,7 @@ test('the stored data loads from its literal keys, and clearing forgets only Dis
 		await fileAction(page, 'Export');
 		expect((await download).suggestedFilename()).toBe('old.json');
 	}
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'Data');
 	// the base is read (via the dev-only hook, see App.svelte): sync without it would bring back what other devices deleted
 	const readBase = await page.evaluate(() => {
 		const { workspace } = (window as unknown as { __disciplineTest: { workspace: { transact(peer: string, change: (w: unknown, b: { hash: string } | null) => unknown): Promise<string | null> } } }).__disciplineTest;
@@ -314,13 +314,14 @@ test('the phone’s pairings and last syncs load from their literal keys', async
 	await page.evaluate((pcId) => localStorage.setItem('discipline-last-synced-v1', JSON.stringify({ [pcId]: Date.now() - 3 * 3_600_000 })), pcId);
 	await page.reload();
 	await waitForApp(page);
-	const settings = await openSettings(page);
+	const settings = await openSettings(page, 'Sync');
 	await expect(settings.getByText('Seeded PC')).toBeVisible();
 	await expect(settings).toContainText('synced 3 h ago');
 	await expect(settings.getByLabel('Name', { exact: true })).toHaveValue('Seeded phone');
 	// a pairing stored before Keel e1e70b7 has only ip and port: they become its one address
 	await settings.getByRole('button', { name: 'Details' }).click();
 	const details = settings.getByRole('group', { name: 'Details of Seeded PC' });
-	await expect(details.locator('.address')).toHaveText(['192.168.1.20:47680']);
-	await expect(details).toContainText('never used');
+	await expect(details.getByLabel('Address 1')).toHaveValue('192.168.1.20');
+	await expect(details.getByLabel('Address 2')).toHaveCount(0);
+	await expect(details).toContainText('Never used');
 });
