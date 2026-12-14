@@ -18,8 +18,31 @@ async function importFile(page: Page, path: string) {
 	await (await chooser).setFiles(path);
 }
 
+// Data is always in a profile (Keel 3141f9a): a new install asks for one; the header and Settings
+// stay, so the user can also sync with a device that has one
+test('a new install asks for a profile first', async ({ page }) => {
+	await page.goto('/');
+	await waitForApp(page, { profile: false });
+	const prompt = page.getByRole('region', { name: 'New profile' });
+	await expect(prompt).toBeVisible();
+	await expect(page.getByRole('listbox', { name: 'Habits of the day' })).toHaveCount(0);
+	await expect(prompt.getByRole('button', { name: 'Make' })).toBeDisabled();
+	const settings = await openSettings(page, 'Data');
+	await expect(settings.getByRole('button', { name: 'Import' })).toBeDisabled();
+	await expect(settings.getByRole('button', { name: 'Export' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+
+	await prompt.getByRole('textbox', { name: 'Name' }).fill('Personal');
+	await prompt.getByRole('button', { name: 'Make' }).click();
+	await expect(noHabits(page)).toBeVisible();
+	await expect(prompt).toHaveCount(0);
+	await expect((await openSettings(page, 'Data')).getByLabel('Profile', { exact: true })).toHaveValue('Personal');
+});
+
 test('import, persist, export and undo', async ({ page }) => {
 	await page.goto('/');
+	await waitForApp(page);
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.')).toBeVisible();
 
 	await importFile(page, FIXTURE);
@@ -106,12 +129,15 @@ test('on touch screens, export hands the file to the share sheet', async ({ page
 });
 
 test('if saving fails, nothing changes and the error is shown', async ({ page }) => {
+	// (a profile first: making it saves too)
+	await page.goto('/');
+	await waitForApp(page);
 	await page.addInitScript(() => {
 		IDBObjectStore.prototype.put = () => {
 			throw new DOMException('The disk is full', 'QuotaExceededError');
 		};
 	});
-	await page.goto('/');
+	await page.reload();
 	await importFile(page, FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong' })).toContainText('The disk is full');
@@ -133,8 +159,10 @@ test('a broken file is refused with the reason', async ({ page }, testInfo) => {
 
 test('another tab sees the import', async ({ page, context }) => {
 	await page.goto('/');
+	await waitForApp(page);
 	const other = await context.newPage();
 	await other.goto('/');
+	await waitForApp(other);
 	await expect(other.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.')).toBeVisible();
 	await importFile(page, FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
@@ -143,47 +171,41 @@ test('another tab sees the import', async ({ page, context }) => {
 
 const noHabits = (page: Page) => page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.');
 
-test('clear data: asks first, deletes the habits here, with no undo; not while syncing; the preferences stay', async ({ page }) => {
+test('deleting the last profile: asks first, no undo; then the app asks for a new one', async ({ page }) => {
 	await page.goto('/');
-	// (a preference first: the import right before clearing can still be undone)
-	let settings = await openSettings(page, 'Days');
-	await settings.getByLabel('Week starts on').selectOption('Sunday');
-	await page.keyboard.press('Escape');
-	await expect(settings).toBeHidden();
 	await importFile(page, FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
 
 	// canceled: nothing happens
 	await expect(undoImportButton(page)).toBeVisible();
-	settings = await openSettings(page, 'Data');
-	await settings.getByRole('button', { name: 'Clear data…' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Clear data?' });
+	const settings = await openSettings(page, 'Data');
+	// (Clear data… is only for data that can't be read: anything else is a profile)
+	await expect(settings.getByRole('button', { name: 'Clear data…' })).toHaveCount(0);
+	await settings.getByRole('button', { name: 'Delete…' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Delete “Mine”?' });
+	await expect(confirm).toContainText('Deletes it on this device and on every device it syncs with.');
 	await confirm.getByRole('button', { name: 'Cancel' }).click();
 	await expect(confirm).toBeHidden();
 	await expect(settings).toBeVisible();
 
-	// not while sync is on
-	await page.getByRole('switch', { name: 'Sync' }).evaluate((s: HTMLInputElement) => s.click());
-	await expect(settings.getByRole('button', { name: 'Clear data…' })).toBeDisabled();
-	await expect(settings).toContainText('To clear the data, turn off sync first.');
-	await page.getByRole('switch', { name: 'Sync' }).evaluate((s: HTMLInputElement) => s.click());
-
-	await settings.getByRole('button', { name: 'Clear data…' }).click();
-	await confirm.getByRole('button', { name: 'Clear data' }).click();
+	await settings.getByRole('button', { name: 'Delete…' }).click();
+	await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(confirm).toBeHidden();
+	await page.keyboard.press('Escape');
 	await expect(settings).toBeHidden();
-	await expect(page.getByRole('status')).toContainText('Cleared the data on this device.');
-	await expect(noHabits(page)).toBeVisible();
-	// no undo (neither of the clearing nor of the import before it), and it stays cleared after a
-	// restart; the week start is kept
+	// no profile now: the app asks for one (also after a restart), and nothing can be undone
+	const prompt = page.getByRole('region', { name: 'New profile' });
+	await expect(prompt).toBeVisible();
 	await page.keyboard.press('Control+z');
 	await page.waitForTimeout(500);
-	await expect(noHabits(page)).toBeVisible();
+	await expect(prompt).toBeVisible();
 	await expect(undoImportButton(page)).toBeHidden();
 	await page.reload();
+	await expect(prompt).toBeVisible();
+	// a new one starts empty
+	await waitForApp(page);
 	await expect(noHabits(page)).toBeVisible();
-	settings = await openSettings(page, 'Days');
-	await expect(settings.getByLabel('Week starts on')).toHaveValue('7');
 });
 
 /** Stores a working copy directly, as if an earlier (or later) version of the app had saved it */
@@ -203,18 +225,19 @@ async function storeWorking(page: Page, working: string) {
 
 test("data from a newer version: update the app, clearing isn't offered", async ({ page }) => {
 	await page.goto('/');
-	await expect(noHabits(page)).toBeVisible();
+	await waitForApp(page, { profile: false });
 	await storeWorking(page, fixtureText().replace('"version": 3', '"version": 9'));
 	await page.reload();
 	await expect(page.getByRole('alert')).toContainText('newer version of Discipline');
 	await expect(page.getByRole('alert')).not.toContainText('clear it');
 	const settings = await openSettings(page, 'Data');
-	await expect(settings.getByRole('button', { name: 'Clear data…' })).toBeDisabled();
+	await expect(settings.getByRole('button', { name: 'Clear data…' })).toHaveCount(0);
+	await expect(settings.getByRole('button', { name: 'Delete…' })).toBeDisabled();
 });
 
 test('stored data the app can no longer read (an old format) can be cleared to start over', async ({ page }) => {
 	await page.goto('/');
-	await expect(noHabits(page)).toBeVisible();
+	await waitForApp(page, { profile: false });
 	await storeWorking(page, fixtureText().replace('"version": 3', '"version": 0'));
 	await page.reload();
 	await expect(page.getByRole('alert')).toContainText("Your data can't be loaded");
@@ -227,7 +250,8 @@ test('stored data the app can no longer read (an old format) can be cleared to s
 	const reloaded = page.waitForEvent('load');
 	await page.getByRole('dialog', { name: 'Clear data?' }).getByRole('button', { name: 'Clear data' }).click();
 	await reloaded;
-	await expect(noHabits(page)).toBeVisible();
+	// (nothing to keep: no profile now, the app asks for one)
+	await expect(page.getByRole('region', { name: 'New profile' })).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	// and it works again
 	await importFile(page, FIXTURE);
@@ -264,9 +288,9 @@ function keyval(page: Page, values: Record<string, unknown> = {}) {
 
 // The keys are on the users' devices, written by every earlier version: a typo in the app's storage
 // options would lose (or not clear) them
-test('the stored data loads from its literal keys, and clearing forgets only Discipline’s bases', async ({ page }) => {
+test('the stored data loads from its literal keys, and deleting the last profile removes only Discipline’s keys', async ({ page }) => {
 	await page.goto('/');
-	await expect(noHabits(page)).toBeVisible();
+	await waitForApp(page, { profile: false });
 	const working = fixtureText();
 	const before = working.replace('"name": "Run"', '"name": "Jog"');
 	expect(before).not.toBe(working);
@@ -294,11 +318,13 @@ test('the stored data loads from its literal keys, and clearing forgets only Dis
 	});
 	expect(readBase).toBe(base.hash);
 
-	await settings.getByRole('button', { name: 'Clear data…' }).click();
-	await page.getByRole('dialog', { name: 'Clear data?' }).getByRole('button', { name: 'Clear data' }).click();
-	await expect(noHabits(page)).toBeVisible();
+	await settings.getByRole('button', { name: 'Delete…' }).click();
+	await page.getByRole('dialog', { name: 'Delete this profile?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'New profile' })).toBeVisible();
 	const stored = await keyval(page);
-	expect(stored['discipline-workspace-v1']).toMatchObject({ beforeImport: null, revision: 8 });
+	// (its keys are gone; the profiles' index remembers there's none)
+	expect(stored).not.toHaveProperty(['discipline-workspace-v1']);
+	expect(stored['discipline-workspace-v1@profiles']).toMatchObject({ profiles: [] });
 	expect(stored).not.toHaveProperty(['discipline-base-v1:1234']);
 	expect(stored).toHaveProperty(['cashguard-base-v1:1234']);
 });

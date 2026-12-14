@@ -285,24 +285,26 @@ test('changes made before restarting are backed up after the restart', async ({ 
 	await expect.poll(() => habitsIn(page, BACKUP), { timeout: 8000 }).toBe(4);
 });
 
-test('clearing the data leaves the backup file as it was', async ({ page }) => {
+test('deleting the only profile leaves the backup file as it was', async ({ page }) => {
 	// (waits on purpose: the backup is written seconds after a change)
 	test.slow();
 	await importFile(page);
 	await chooseBackup(page);
 	expect(await habitsIn(page, BACKUP)).toBe(3);
-	await (await openSettings(page, 'Data')).getByRole('button', { name: 'Clear data…' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Clear data?' });
-	await expect(confirm).toContainText('and so does the backup file');
-	await confirm.getByRole('button', { name: 'Clear data' }).click();
-	await expect(habitList(page).getByRole('option')).toHaveCount(0);
+	await (await openSettings(page, 'Data')).getByRole('button', { name: 'Delete…' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Delete “Mine”?' });
+	await expect(confirm).toContainText('Its backup file stays.');
+	await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('region', { name: 'New profile' })).toBeVisible();
 	// not even after a while, on closing, or after a restart
 	await page.waitForTimeout(3500);
 	await page.reload();
-	await waitForApp(page);
+	await waitForApp(page, { profile: false });
 	await page.waitForTimeout(3500);
 	expect(await habitsIn(page, BACKUP)).toBe(3);
-	// the next change is backed up as usual
+	// a new profile's next change is backed up as usual
+	await waitForApp(page);
 	await page.getByRole('button', { name: 'Habits', exact: true }).click();
 	await addHabit(page, 'Starting over');
 	await expect.poll(() => habitsIn(page, BACKUP), { timeout: 8000 }).toBe(1);

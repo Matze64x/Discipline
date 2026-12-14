@@ -6,6 +6,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fileAction, openSettings, waitForApp } from './app';
 import { fileURLToPath } from 'node:url';
+import { makeProfile } from 'keel/test/playwright';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 
@@ -15,12 +16,17 @@ interface Device {
 	kind: 'pc' | 'phone';
 }
 
-async function openDevice(context: BrowserContext, id: string, kind: 'pc' | 'phone'): Promise<Device> {
+/** A new install; `profile`: the user makes one, named after the device (default: the PC; a phone only receives) */
+async function openDevice(context: BrowserContext, id: string, kind: 'pc' | 'phone', { profile = kind === 'pc' } = {}): Promise<Device> {
 	const page = await context.newPage();
 	await page.goto('/');
-	await waitForApp(page);
+	await waitForApp(page, { profile: false });
+	if (profile) {
+		await makeProfile(page, id);
+		await waitForApp(page);
+	}
 	await page.getByRole('button', { name: 'Habits', exact: true }).click();
-	await expect(habitList(page)).toContainText('No habits yet.');
+	if (profile) await expect(habitList(page)).toContainText('No habits yet.');
 	return { page, id, kind };
 }
 
@@ -98,6 +104,12 @@ const dayRow = (page: Page, name: string) =>
 	page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ has: page.locator('.name').getByText(name, { exact: false }).filter({ hasText: new RegExp(`^${name}( \\((not )?done\\))?$`) }) });
 const habit = (page: Page, name: string) => habits(page).filter({ has: page.locator('.name').getByText(name, { exact: true }) });
 
+/** The profiles' names, in order ("<name> (shown)" for the shown one) */
+const profileNames = (page: Page) =>
+	page.evaluate(() =>
+		(window as never as { __disciplineTest: { workspace: { profiles: { dataset: { name: string } | null; current?: boolean }[] } } }).__disciplineTest.workspace.profiles.map((p) => `${p.dataset?.name ?? '?'}${p.current ? ' (shown)' : ''}`),
+	);
+
 /** What the last sync manager found unrelated about a peer (both data sets), or null */
 const unrelated = (page: Page, peer: string) =>
 	page.evaluate((peer) => (window as never as { __managers: { unrelated: Record<string, unknown> }[] }).__managers.at(-1)!.unrelated[peer] ?? null, peer);
@@ -133,24 +145,31 @@ test('two devices sync additions, edits and deletions both ways, and keep their 
 	const pcContext = await browser.newContext();
 	const phoneContext = await browser.newContext();
 	const pc = await openDevice(pcContext, 'pc-1', 'pc');
-	const phone = await openDevice(phoneContext, 'phone-1', 'phone');
+	const phone = await openDevice(phoneContext, 'phone-1', 'phone', { profile: true });
 
 	await importFixture(pc.page);
 	await addHabit(phone.page, 'Added on the phone');
 	await connect(pc, phone);
 
-	// both have data and never synced: their data sets aren't related, nothing is merged until the
-	// user chooses to combine them (on either device; here the phone)
-	await expect.poll(() => unrelated(pc.page, 'phone-1')).toEqual({ theirs: { id: expect.any(String), name: 'phone-1', renamedAt: 0 }, mine: { id: expect.any(String), name: 'pc-1', renamedAt: 0 } });
-	await expect.poll(() => unrelated(phone.page, 'pc-1')).not.toBe(null);
+	// both have data and never synced: nothing is merged, each gets the other's data as a profile of
+	// its own (named after the device it came from), and keeps showing its own
+	await expect.poll(() => profileNames(pc.page)).toEqual(['pc-1 (shown)', 'phone-1']);
+	await expect.poll(() => profileNames(phone.page)).toEqual(['phone-1 (shown)', 'pc-1']);
 	await expect(habits(pc.page)).toHaveCount(3);
 	await expect(habits(phone.page)).toHaveCount(1);
-	await phone.page.evaluate(() => (window as never as { __managers: { combine(id: string): void }[] }).__managers.at(-1)!.combine('pc-1'));
+	expect(await unrelated(pc.page, 'phone-1')).toBe(null);
 
-	// combined: both sides have everything, in one data set
-	await expect(habits(pc.page)).toHaveCount(4);
+	// the user merges the phone's profile into the PC's (Settings → Data, on the phone): one profile
+	// with everything on both sides
+	const data = await openSettings(phone.page, 'Data');
+	await data.getByRole('button', { name: 'Merge phone-1 into…' }).click();
+	await phone.page.getByRole('dialog', { name: 'Merge “phone-1” into…' }).getByRole('button', { name: 'pc-1' }).click();
+	await expect(data.getByRole('list', { name: 'Profiles' })).toHaveCount(0);
+	await phone.page.keyboard.press('Escape');
 	await expect(habits(phone.page)).toHaveCount(4);
-	await expect(phone.page.getByRole('status')).toContainText('Synced with pc-1');
+	await expect(habits(pc.page)).toHaveCount(4);
+	await expect.poll(() => profileNames(pc.page)).toEqual(['pc-1 (shown)']);
+	expect(await profileNames(phone.page)).toEqual(['pc-1 (shown)']);
 	expect(await dataset(phone.page)).toEqual(await dataset(pc.page));
 
 	// a check-off on the phone reaches the PC
@@ -199,7 +218,7 @@ test('two devices sync additions, edits and deletions both ways, and keep their 
 	await phoneContext.close();
 });
 
-test('clearing the data on one device deletes nothing elsewhere: the next sync brings it back', async ({ browser }) => {
+test('deleting the only profile on one device deletes it on the other too, and both start over', async ({ browser }) => {
 	const pcContext = await browser.newContext();
 	const phoneContext = await browser.newContext();
 	const pc = await openDevice(pcContext, 'pc-1', 'pc');
@@ -208,19 +227,28 @@ test('clearing the data on one device deletes nothing elsewhere: the next sync b
 	await connect(pc, phone);
 	await expect(habits(phone.page)).toHaveCount(3);
 
-	// apart (restarted), the phone clears its data; its base for the PC goes with it
+	// apart (restarted), the phone deletes its only profile (the PC's, which it got): it has none now, and the deletion is remembered
 	await phone.page.reload();
 	await pc.page.reload();
 	for (const page of [phone.page, pc.page]) await page.getByRole('button', { name: 'Habits', exact: true }).click();
 	await expect(habits(phone.page)).toHaveCount(3);
 	const settings = await openSettings(phone.page, 'Data');
-	await settings.getByRole('button', { name: 'Clear data…' }).click();
-	await phone.page.getByRole('dialog', { name: 'Clear data?' }).getByRole('button', { name: 'Clear data' }).click();
-	await expect(habits(phone.page)).toHaveCount(0);
+	await settings.getByRole('button', { name: 'Delete…' }).click();
+	await phone.page.getByRole('dialog', { name: 'Delete “pc-1”?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+	await phone.page.keyboard.press('Escape');
+	const prompt = (page: Page) => page.getByRole('region', { name: 'New profile' });
+	await expect(prompt(phone.page)).toBeVisible();
 
+	// the next sync deletes it on the PC too (it doesn't come back from there): neither has one
 	await connect(pc, phone);
-	await expect(habits(phone.page)).toHaveCount(3);
-	await expect(habits(pc.page)).toHaveCount(3);
+	await expect(prompt(pc.page)).toBeVisible();
+	await expect(prompt(phone.page)).toBeVisible();
+	// a new one made on the PC goes on syncing to the phone
+	await makeProfile(pc.page, 'Starting over');
+	await pc.page.getByRole('button', { name: 'Habits', exact: true }).click();
+	await addHabit(pc.page, 'Started over');
+	await expect(habits(phone.page)).toHaveCount(1);
+	expect(await profileNames(phone.page)).toEqual(['Starting over (shown)']);
 
 	await pcContext.close();
 	await phoneContext.close();

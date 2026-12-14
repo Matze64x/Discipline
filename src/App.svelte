@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
@@ -15,6 +15,7 @@
 	import { forgetOldPreferences, oldPreferences, settings } from './lib/settings.svelte';
 	import { updates } from './lib/updates.svelte';
 	import { keelSettings } from './lib/keel-settings';
+	import { NoProfile } from 'keel/settings';
 
 	const SECTIONS = [
 		{ id: 'today', label: 'Today', keys: 'g t' },
@@ -51,7 +52,6 @@
 		const stop = keelSettingsLoaded
 			.then(() => workspace.start())
 			.then(async (stopWorkspace) => {
-				await movePreferencesIntoData();
 				// syncing starts once the data is loaded
 				const stopSync = await sync.start().catch((e: unknown) => {
 					notices.error(`Syncing can’t start: ${errorMessage(e)}`);
@@ -85,9 +85,16 @@
 
 	/**
 	 * The day and week start used to be this device's own preferences: if they were set and the
-	 * data has none yet, they move into the data (once; afterwards the data's apply).
+	 * data has none yet, they move into the data (once; afterwards the data's apply). Only into a
+	 * profile: with none yet (a new install, or old data with nothing in it), once one is made.
 	 */
+	$effect(() => {
+		if (workspace.ready && workspace.hasProfile && oldPreferences()) untrack(() => void movePreferencesIntoData());
+	});
+	let movingPreferences = false;
 	async function movePreferencesIntoData() {
+		if (movingPreferences) return;
+		movingPreferences = true;
 		const old = oldPreferences();
 		try {
 			// (checked inside the edit: a sync or another tab may have set them meanwhile)
@@ -95,6 +102,8 @@
 			forgetOldPreferences();
 		} catch (e) {
 			notices.error(`The day and week start couldn’t be taken over: ${errorMessage(e)}`);
+		} finally {
+			movingPreferences = false;
 		}
 	}
 
@@ -146,8 +155,8 @@
 			{ keys: ['Mod+Shift+z', 'Mod+y'], description: 'Redo', group: 'General', when: () => !busy, run: redo },
 			{ keys: ['Mod+,'], description: 'Settings', group: 'General', inFields: true, run: () => (settingsOpen = true) },
 			...SECTIONS.map((s) => ({ keys: [s.keys], description: `Go to ${s.label.toLowerCase()}`, group: 'General', run: () => go(s.id) })),
-			{ keys: ['Mod+o'], description: 'Import a file', group: 'File', inFields: true, when: () => !busy, run: importFile },
-			{ keys: ['Mod+s'], description: 'Export the file', group: 'File', inFields: true, when: () => !busy, run: exportFile },
+			{ keys: ['Mod+o'], description: 'Import a file', group: 'File', inFields: true, when: () => !busy && workspace.hasProfile, run: importFile },
+			{ keys: ['Mod+s'], description: 'Export the file', group: 'File', inFields: true, when: () => !busy && workspace.hasProfile, run: exportFile },
 		]),
 	);
 
@@ -230,6 +239,9 @@
 <main>
 	{#if loadError}
 		<p class="notice error" role="alert">Your data can't be loaded: {loadError}{workspace.unreadable ? ' To start over, clear it in Settings.' : ''}</p>
+	{:else if workspace.ready && !workspace.hasProfile}
+		<!-- data is always in a profile: a new install (or all deleted) makes one, or syncs to get one -->
+		<NoProfile {workspace} />
 	{:else if workspace.ready}
 		<!-- each view stays mounted (keeps its selection); only the shown one is active -->
 		<div hidden={section !== 'today'}>

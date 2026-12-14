@@ -1,5 +1,6 @@
 /** The phone: everything by taps (iPhone project only). */
 import { expect, test, type Page } from '@playwright/test';
+import { waitForApp } from './app';
 
 test.skip(({ hasTouch }) => !hasTouch, 'touch only');
 
@@ -22,6 +23,7 @@ async function addHabit(page: Page, name: string, amount = false) {
 test('add habits, check off and enter amounts by taps', async ({ page }) => {
 	await page.clock.setFixedTime(new Date(2026, 10, 23, 20, 0));
 	await page.goto('/');
+	await waitForApp(page);
 	await page.getByRole('button', { name: 'Add a habit' }).tap();
 	const first = page.getByRole('dialog', { name: 'New habit' });
 	await first.getByLabel('Name').fill('Meditate');
@@ -103,6 +105,7 @@ test('add habits, check off and enter amounts by taps', async ({ page }) => {
 test('edit, reorder, archive and delete (with undo) by taps', async ({ page }) => {
 	await page.clock.setFixedTime(new Date(2026, 10, 23, 20, 0));
 	await page.goto('/');
+	await waitForApp(page);
 	await page.getByRole('button', { name: 'Habits', exact: true }).tap();
 	for (const name of ['A', 'B', 'C']) await addHabit(page, name);
 	const names = () => habitList(page).locator('.name').allTextContents();
@@ -157,6 +160,7 @@ async function swipeCalendar(page: Page, dx: number, thenClick = true) {
 test('swiping the calendar pages by week or month, never past today', async ({ page }) => {
 	await page.clock.setFixedTime(new Date(2026, 10, 25, 20, 0));
 	await page.goto('/');
+	await waitForApp(page);
 	const heading = page.locator('.calendar h2');
 	await expect(heading).toHaveText('23.11. – 29.11.');
 	await swipeCalendar(page, 120);
@@ -200,6 +204,7 @@ test('swiping the calendar pages by week or month, never past today', async ({ p
 test('every dialog has a × to leave it (no Escape on a phone)', async ({ page }) => {
 	await page.clock.setFixedTime(new Date(2026, 10, 23, 20, 0));
 	await page.goto('/');
+	await waitForApp(page);
 	await page.getByRole('button', { name: 'Habits', exact: true }).tap();
 	await addHabit(page, 'Read', true);
 	const leave = async (name: string) => {

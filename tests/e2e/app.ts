@@ -1,9 +1,18 @@
 /** Helpers shared by the end-to-end tests. */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { makeProfile } from 'keel/test/playwright';
 
-/** Waits until the data is loaded: only then do shortcuts and the file actions work */
-export async function waitForApp(page: Page) {
-	await expect(page.getByRole('listbox', { name: 'Habits of the day' })).toBeAttached();
+/**
+ * Waits until the data is loaded: only then do shortcuts and the file actions work. A new install
+ * has no profile (Keel's NoProfile asks for one): it makes one ("Mine"), unless `profile` is false
+ * (then it waits for either).
+ */
+export async function waitForApp(page: Page, { profile = true } = {}) {
+	const days = page.getByRole('listbox', { name: 'Habits of the day' });
+	const prompt = page.getByRole('region', { name: 'New profile' });
+	await expect(days.or(prompt)).toBeAttached();
+	if (profile && (await prompt.count()) > 0) await makeProfile(page);
+	if (profile) await expect(days).toBeAttached();
 }
 
 /** Only what's the dialog's own: Keel's notices move into the topmost open dialog */
