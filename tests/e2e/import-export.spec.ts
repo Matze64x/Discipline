@@ -7,10 +7,12 @@ const { hashText } = (await runnerImport<typeof import('keel/sync/core')>('keel/
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+/** A file given by content (Playwright's own type isn't exported) */
+type FilePayload = { name: string; mimeType: string; buffer: Buffer };
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 const fixtureText = () => readFileSync(FIXTURE, 'utf8');
 
-async function importFile(page: Page, path: string) {
+async function importFile(page: Page, path: string | FilePayload) {
 	// shortcuts and buttons work only once the data is loaded
 	await waitForApp(page);
 	const chooser = page.waitForEvent('filechooser');
@@ -167,6 +169,48 @@ test('another tab sees the import', async ({ page, context }) => {
 	await importFile(page, FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(other.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
+});
+
+/** The fixture as a profile's backup file (Keel 51ff5f3: "<backup path> (<first 12 hex of its data set id>).json") */
+const backupNamed = (id: string): FilePayload => ({ name: `discipline-backup (${id.slice(0, 12)}).json`, mimeType: 'application/json', buffer: Buffer.from(fixtureText()) });
+const profiles = (page: Page) =>
+	page.evaluate(() =>
+		(window as never as { __disciplineTest: { workspace: { profiles: { dataset: { id: string; name: string } | null; current?: boolean }[] } } }).__disciplineTest.workspace.profiles.map((p) => ({ name: p.dataset?.name ?? '?', id: p.dataset?.id ?? '', shown: !!p.current })),
+	);
+
+test('a profile’s backup file goes into its profile, or into a new one if it isn’t here', async ({ page }) => {
+	await page.goto('/');
+	await waitForApp(page);
+	const run = page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' });
+
+	// a profile that isn't here (e.g. deleted): a new one, shown
+	await importFile(page, backupNamed('0123456789ab'));
+	let dialog = page.getByRole('dialog', { name: 'Import “discipline-backup (0123456789ab).json”' });
+	await expect(dialog).toContainText('Into a new profile “Imported”');
+	await expect(dialog).toContainText('Habits: 3 added');
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(run).toBeVisible();
+	expect((await profiles(page)).map((p) => `${p.name}${p.shown ? ' (shown)' : ''}`).sort()).toEqual(['Imported (shown)', 'Mine']);
+	const id = (await profiles(page)).find((p) => p.name === 'Imported')!.id;
+
+	// the shown profile's own file: as any other file
+	await importFile(page, backupNamed(id));
+	dialog = page.getByRole('dialog', { name: `Import “discipline-backup (${id.slice(0, 12)}).json”` });
+	await expect(dialog).toContainText('Nothing new in this file.');
+	await expect(dialog).not.toContainText('Into');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	// another profile's file: planned against that profile, which is shown when imported
+	const settings = await openSettings(page, 'Data');
+	await settings.getByRole('button', { name: 'Show Mine' }).click();
+	await page.keyboard.press('Escape');
+	await expect(noHabits(page)).toBeVisible();
+	await importFile(page, backupNamed(id));
+	await expect(dialog).toContainText('Into “Imported”');
+	await expect(dialog).toContainText('Nothing new in this file.');
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(run).toBeVisible();
+	expect((await profiles(page)).find((p) => p.shown)?.name).toBe('Imported');
 });
 
 const noHabits = (page: Page) => page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.');

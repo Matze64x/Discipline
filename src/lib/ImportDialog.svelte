@@ -57,6 +57,9 @@
 			<button onclick={onclose} autofocus>OK</button>
 		</div>
 	{:else}
+		{#if candidate.profile}
+			<p>{candidate.profile.pid === null ? 'Into a new profile' : 'Into'} “{candidate.profile.name}”</p>
+		{/if}
 		{#each warnings as warning (warning)}
 			<p class="warning" role="alert">{warning}</p>
 		{/each}
