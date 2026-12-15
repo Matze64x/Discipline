@@ -122,7 +122,7 @@ test('a phone pairs with a PC by its code, syncs both ways, and reconnects by it
 		await expect(syncState).toHaveText('Sync off');
 		await openSettings(page, 'Sync');
 		await expect(dialog.getByRole('button', { name: 'Pair with a PC' })).toBeDisabled();
-		await dialog.getByRole('button', { name: 'Done' }).click();
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 		await syncSwitch.check();
 		await expect(syncState).toHaveText('Not paired');
 		await openSettings(page, 'Sync');
@@ -133,7 +133,7 @@ test('a phone pairs with a PC by its code, syncs both ways, and reconnects by it
 		// (only that notice: a quick first sync's "Synced with Test PC…" can show in the dialog too)
 		await expect(dialog.getByRole('status').filter({ hasText: 'Paired with' }).or(dialog.getByRole('alert'))).toContainText('Paired with Test PC', { timeout: 20_000 });
 		await expect(dialog.getByText('connected', { exact: true })).toBeVisible();
-		await dialog.getByRole('button', { name: 'Done' }).click();
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 
 		// the PC's data arrives
 		await expect(habits(page)).toHaveCount(3);
