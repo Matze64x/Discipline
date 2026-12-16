@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { fileAction, waitForApp } from './app';
+import { chooseFile } from 'keel/test/playwright';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 
@@ -9,9 +10,7 @@ test.beforeEach(async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-11-25T12:00:00'));
 	await page.goto('/');
 	await waitForApp(page);
-	const chooser = page.waitForEvent('filechooser');
-	await fileAction(page, 'Import');
-	await (await chooser).setFiles(FIXTURE);
+	await chooseFile(page, () => fileAction(page, 'Import'), FIXTURE);
 	await page.getByRole('dialog', { name: 'Import “example.json”' }).getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
 	await page.getByRole('button', { name: 'Stats', exact: true }).click();

@@ -6,7 +6,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fileAction, openSettings, waitForApp } from './app';
 import { fileURLToPath } from 'node:url';
-import { makeProfile } from 'keel/test/playwright';
+import { chooseFile, makeProfile } from 'keel/test/playwright';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 
@@ -84,9 +84,7 @@ async function connect(a: Device, b: Device) {
 }
 
 async function importFixture(page: Page) {
-	const chooser = page.waitForEvent('filechooser');
-	await fileAction(page, 'Import');
-	await (await chooser).setFiles(FIXTURE);
+	await chooseFile(page, () => fileAction(page, 'Import'), FIXTURE);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(habits(page)).toHaveCount(3);
 }

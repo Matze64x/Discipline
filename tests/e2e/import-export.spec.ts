@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileAction, openSettings, undoImportButton, waitForApp } from './app';
+import { chooseFile } from 'keel/test/playwright';
 import { runnerImport } from 'vite';
 
 // (keel/sync is TypeScript in node_modules: Node loads it only through Vite)
@@ -21,9 +22,7 @@ function splitExport(text: string): { profile: { id: string; name: string; renam
 async function importFile(page: Page, path: string | FilePayload) {
 	// shortcuts and buttons work only once the data is loaded
 	await waitForApp(page);
-	const chooser = page.waitForEvent('filechooser');
-	await fileAction(page, 'Import');
-	await (await chooser).setFiles(path);
+	await chooseFile(page, () => fileAction(page, 'Import'), path);
 }
 
 // Data is always in a profile (Keel 3141f9a): a new install asks for one; the header and Settings
@@ -229,9 +228,7 @@ test('a profile’s backup file goes into its profile, or into a new one if it i
 test('a file in the old form (no profile in it) on a new install: a new profile “Imported”', async ({ page }) => {
 	await page.goto('/');
 	await waitForApp(page, { profile: false });
-	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click();
-	await (await chooser).setFiles(FIXTURE);
+	await chooseFile(page, () => page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click(), FIXTURE);
 	const dialog = page.getByRole('dialog', { name: 'Import “example.json”' });
 	await expect(dialog).toContainText('Into a new profile “Imported”');
 	await expect(dialog).toContainText('Habits: 3 added');
@@ -261,9 +258,7 @@ test('an export brings its profile back by name after it was deleted', async ({ 
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('region', { name: 'New profile' })).toBeVisible();
 
-	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click();
-	await (await chooser).setFiles(exported);
+	await chooseFile(page, () => page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click(), exported);
 	const dialog = page.getByRole('dialog', { name: 'Import “export.json”' });
 	await expect(dialog).toContainText('Into a new profile “Mine”');
 	await dialog.getByRole('button', { name: 'Import' }).click();
