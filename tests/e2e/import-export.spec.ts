@@ -203,7 +203,9 @@ test('a profile’s backup file goes into its profile, or into a new one if it i
 	// another profile's file: planned against that profile, which is shown when imported
 	const settings = await openSettings(page, 'Data');
 	await settings.getByRole('button', { name: 'Show Mine' }).click();
+	await expect.poll(async () => (await profiles(page)).find((p) => p.shown)?.name).toBe('Mine');
 	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
 	await expect(noHabits(page)).toBeVisible();
 	await importFile(page, backupNamed(id));
 	await expect(dialog).toContainText('Into “Imported”');
