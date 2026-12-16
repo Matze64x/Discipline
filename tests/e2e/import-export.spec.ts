@@ -12,6 +12,12 @@ type FilePayload = { name: string; mimeType: string; buffer: Buffer };
 const FIXTURE = fileURLToPath(new URL('../fixtures/example.json', import.meta.url));
 const fixtureText = () => readFileSync(FIXTURE, 'utf8');
 
+/** An export's text split into Keel's profile block (Keel 94cfea1: first in the object, on its own line) and the rest */
+function splitExport(text: string): { profile: { id: string; name: string; renamedAt: number } | null; rest: string } {
+	const block = /^\{\n\t"profile": (\{[^\n]*\}),\n/.exec(text);
+	return block ? { profile: JSON.parse(block[1]!) as { id: string; name: string; renamedAt: number }, rest: `{\n${text.slice(block[0].length)}` } : { profile: null, rest: text };
+}
+
 async function importFile(page: Page, path: string | FilePayload) {
 	// shortcuts and buttons work only once the data is loaded
 	await waitForApp(page);
@@ -30,7 +36,8 @@ test('a new install asks for a profile first', async ({ page }) => {
 	await expect(page.getByRole('listbox', { name: 'Habits of the day' })).toHaveCount(0);
 	await expect(prompt.getByRole('button', { name: 'Make' })).toBeDisabled();
 	const settings = await openSettings(page, 'Data');
-	await expect(settings.getByRole('button', { name: 'Import' })).toBeDisabled();
+	// (importing a backup brings its profile back: Keel 94cfea1)
+	await expect(settings.getByRole('button', { name: 'Import' })).toBeEnabled();
 	await expect(settings.getByRole('button', { name: 'Export' })).toBeDisabled();
 	await page.keyboard.press('Escape');
 	await expect(settings).toBeHidden();
@@ -70,7 +77,10 @@ test('import, persist, export and undo', async ({ page }) => {
 		await fileAction(page, 'Export');
 		const file = await download;
 		expect(file.suggestedFilename()).toBe('example.json');
-		expect(readFileSync(await file.path(), 'utf8')).toBe(fixtureText());
+		// (with the profile it came from first: the rest is the file as it was)
+		const exported = splitExport(readFileSync(await file.path(), 'utf8'));
+		expect(exported.profile?.name).toBe('Mine');
+		expect(exported.rest).toBe(fixtureText());
 	}
 
 	// the banner after the import: undo restores the empty state, also after a reload
@@ -127,7 +137,8 @@ test('on touch screens, export hands the file to the share sheet', async ({ page
 	await fileAction(page, 'Export');
 	await expect(page.getByRole('status').filter({ hasText: 'Exported' })).toBeVisible();
 	const shared = await page.evaluate(() => (window as unknown as { shared: { name: string; text: string } }).shared);
-	expect(shared).toEqual({ name: 'example.json', text: fixtureText() });
+	expect(shared.name).toBe('example.json');
+	expect(splitExport(shared.text)).toMatchObject({ profile: { name: 'Mine' }, rest: fixtureText() });
 });
 
 test('if saving fails, nothing changes and the error is shown', async ({ page }) => {
@@ -196,8 +207,8 @@ test('a profile’s backup file goes into its profile, or into a new one if it i
 	// the shown profile's own file: as any other file
 	await importFile(page, backupNamed(id));
 	dialog = page.getByRole('dialog', { name: `Import “discipline-backup (${id.slice(0, 12)}).json”` });
+	await expect(dialog).toContainText('Merge into “Imported”');
 	await expect(dialog).toContainText('Nothing new in this file.');
-	await expect(dialog).not.toContainText('Into');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	// another profile's file: planned against that profile, which is shown when imported
@@ -208,11 +219,83 @@ test('a profile’s backup file goes into its profile, or into a new one if it i
 	await expect(settings).toBeHidden();
 	await expect(noHabits(page)).toBeVisible();
 	await importFile(page, backupNamed(id));
-	await expect(dialog).toContainText('Into “Imported”');
+	await expect(dialog).toContainText('Merge into “Imported”');
 	await expect(dialog).toContainText('Nothing new in this file.');
 	await dialog.getByRole('button', { name: 'Import' }).click();
 	await expect(run).toBeVisible();
 	expect((await profiles(page)).find((p) => p.shown)?.name).toBe('Imported');
+});
+
+test('a file in the old form (no profile in it) on a new install: a new profile “Imported”', async ({ page }) => {
+	await page.goto('/');
+	await waitForApp(page, { profile: false });
+	const chooser = page.waitForEvent('filechooser');
+	await page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click();
+	await (await chooser).setFiles(FIXTURE);
+	const dialog = page.getByRole('dialog', { name: 'Import “example.json”' });
+	await expect(dialog).toContainText('Into a new profile “Imported”');
+	await expect(dialog).toContainText('Habits: 3 added');
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
+	expect(await profiles(page)).toMatchObject([{ name: 'Imported', shown: true }]);
+});
+
+/** Exports the shown profile (a download: not on touch screens) and returns the file's path */
+async function exportFile(page: Page) {
+	const download = page.waitForEvent('download');
+	await fileAction(page, 'Export');
+	const path = `${test.info().outputPath('export.json')}`;
+	await (await download).saveAs(path);
+	return path;
+}
+
+test('an export brings its profile back by name after it was deleted', async ({ page }) => {
+	test.skip(!!test.info().project.use.hasTouch, 'downloads: Firefox');
+	await page.goto('/');
+	await importFile(page, FIXTURE);
+	await page.getByRole('dialog', { name: 'Import “example.json”' }).getByRole('button', { name: 'Import' }).click();
+	const exported = await exportFile(page);
+
+	await (await openSettings(page, 'Data')).getByRole('button', { name: 'Delete…' }).click();
+	await page.getByRole('dialog', { name: 'Delete “Mine”?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('region', { name: 'New profile' })).toBeVisible();
+
+	const chooser = page.waitForEvent('filechooser');
+	await page.getByRole('region', { name: 'New profile' }).getByRole('button', { name: 'import a backup' }).click();
+	await (await chooser).setFiles(exported);
+	const dialog = page.getByRole('dialog', { name: 'Import “export.json”' });
+	await expect(dialog).toContainText('Into a new profile “Mine”');
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(page.getByRole('listbox', { name: 'Habits of the day' }).getByRole('option').filter({ hasText: 'Run' })).toBeVisible();
+	// (by name: a deleted data set comes back with a new id, Keel 94cfea1)
+	expect(await profiles(page)).toMatchObject([{ name: 'Mine', shown: true }]);
+});
+
+test('importing an export of a profile renamed since: the name to keep can be chosen', async ({ page }) => {
+	test.skip(!!test.info().project.use.hasTouch, 'downloads: Firefox');
+	await page.goto('/');
+	await importFile(page, FIXTURE);
+	await page.getByRole('dialog', { name: 'Import “example.json”' }).getByRole('button', { name: 'Import' }).click();
+	const exported = await exportFile(page);
+	const data = await openSettings(page, 'Data');
+	await data.getByLabel('Profile', { exact: true }).fill('Work');
+	await data.getByRole('button', { name: 'Rename' }).click();
+	await expect(data.getByRole('button', { name: 'Rename' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(data).toBeHidden();
+
+	// the name here is kept unless the file's is chosen
+	await importFile(page, exported);
+	const dialog = page.getByRole('dialog', { name: 'Import “export.json”' });
+	await expect(dialog).toContainText('Merge into “Work”');
+	await expect(dialog).toContainText('Nothing new in this file.');
+	const names = dialog.getByRole('radiogroup', { name: 'Profile name' });
+	await expect(names.getByRole('radio', { name: 'Work' })).toBeChecked();
+	await names.getByText('Mine', { exact: true }).click();
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(async () => (await profiles(page)).map((p) => p.name)).toEqual(['Mine']);
 });
 
 const noHabits = (page: Page) => page.getByRole('listbox', { name: 'Habits of the day' }).getByText('No habits yet.');

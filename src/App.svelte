@@ -155,7 +155,7 @@
 			{ keys: ['Mod+Shift+z', 'Mod+y'], description: 'Redo', group: 'General', when: () => !busy, run: redo },
 			{ keys: ['Mod+,'], description: 'Settings', group: 'General', inFields: true, run: () => (settingsOpen = true) },
 			...SECTIONS.map((s) => ({ keys: [s.keys], description: `Go to ${s.label.toLowerCase()}`, group: 'General', run: () => go(s.id) })),
-			{ keys: ['Mod+o'], description: 'Import a file', group: 'File', inFields: true, when: () => !busy && workspace.hasProfile, run: importFile },
+			{ keys: ['Mod+o'], description: 'Import a file', group: 'File', inFields: true, when: () => !busy, run: importFile },
 			{ keys: ['Mod+s'], description: 'Export the file', group: 'File', inFields: true, when: () => !busy && workspace.hasProfile, run: exportFile },
 		]),
 	);
@@ -201,12 +201,13 @@
 		});
 	}
 
-	function applyImport() {
+	/** `name`: the profile's name to keep when the file names it differently (`nameInFile`) */
+	function applyImport(name: 'here' | 'file') {
 		const chosen = candidate;
 		closeDialog();
 		if (chosen?.ok) {
 			void run(async () => {
-				await workspace.applyImport(chosen);
+				await workspace.applyImport(chosen, { name });
 				// (UndoImportNotice says "Imported.", with Undo import)
 				return null;
 			});
@@ -241,7 +242,7 @@
 		<p class="notice error" role="alert">Your data can't be loaded: {loadError}{workspace.unreadable ? ' To start over, clear it in Settings.' : ''}</p>
 	{:else if workspace.ready && !workspace.hasProfile}
 		<!-- data is always in a profile: a new install (or all deleted) makes one, or syncs to get one -->
-		<NoProfile {workspace} />
+		<NoProfile {workspace} onimport={importFile} />
 	{:else if workspace.ready}
 		<!-- each view stays mounted (keeps its selection); only the shown one is active -->
 		<div hidden={section !== 'today'}>

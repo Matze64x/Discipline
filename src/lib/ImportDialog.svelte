@@ -1,10 +1,13 @@
 <script lang="ts">
 	import type { ChangeCounts, ConflictReason, DisciplineData, ImportWarning, MergeResult } from '../core';
 	import { formatDate, plural } from './display';
-	import { Modal } from 'keel/ui';
+	import { Modal, Segmented } from 'keel/ui';
 	import type { ImportCandidate } from './workspace.svelte';
 
-	let { candidate, onapply, onclose }: { candidate: ImportCandidate; onapply: () => void; onclose: () => void } = $props();
+	let { candidate, onapply, onclose }: { candidate: ImportCandidate; onapply: (name: 'here' | 'file') => void; onclose: () => void } = $props();
+
+	/** The profile's name when the file names it differently: the one here or the file's */
+	let keepName = $state<'here' | 'file'>('here');
 
 	const REASONS: Record<ConflictReason, string> = {
 		'changed-on-both-sides': 'changed on both sides; the later change is kept',
@@ -57,8 +60,23 @@
 			<button onclick={onclose} autofocus>OK</button>
 		</div>
 	{:else}
-		{#if candidate.profile}
-			<p>{candidate.profile.pid === null ? 'Into a new profile' : 'Into'} “{candidate.profile.name}”</p>
+		{@const into = candidate.profile}
+		{#if into}
+			<p>{into.pid === null ? 'Into a new profile' : 'Merge into'} “{into.name}”</p>
+			{#if into.nameInFile}
+				<!-- (the file names the profile differently: which name to keep) -->
+				<div class="name-choice">
+					<span aria-hidden="true">Name</span>
+					<Segmented
+						bind:value={keepName}
+						options={[
+							{ value: 'here', label: into.name },
+							{ value: 'file', label: into.nameInFile },
+						]}
+						label="Profile name"
+					/>
+				</div>
+			{/if}
 		{/if}
 		{#each warnings as warning (warning)}
 			<p class="warning" role="alert">{warning}</p>
@@ -90,12 +108,18 @@
 			<!-- with warnings, canceling is the suggested action (and has the focus) -->
 			<!-- svelte-ignore a11y_autofocus -->
 			<button class:primary={warnings.length > 0} onclick={onclose} autofocus>Cancel</button>
-			<button class:primary={warnings.length === 0} class:danger={warnings.length > 0} onclick={onapply}>Import</button>
+			<button class:primary={warnings.length === 0} class:danger={warnings.length > 0} onclick={() => onapply(keepName)}>Import</button>
 		</div>
 	{/if}
 </Modal>
 
 <style>
+	.name-choice {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
 	.issues {
 		max-height: 40vh;
 		overflow: auto;
