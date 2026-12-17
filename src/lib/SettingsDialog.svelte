@@ -66,6 +66,11 @@
 				<option value={style}>{style} ({formatDateAs(sample, style)})</option>
 			{/each}
 		</select>
+		<label for="ring-colors">Day rings</label>
+		<select id="ring-colors" value={settings.ringColors ? 'habits' : 'one'} onchange={(e) => (settings.ringColors = e.currentTarget.value === 'habits')}>
+			<option value="habits">Each habit's color</option>
+			<option value="one">One color</option>
+		</select>
 		<!-- ("On this device only." is in the theme's note above, for all of Appearance) -->
 	{/snippet}
 	<DaysSection dayStart={workspace.data.preferences.dayStart} weekStart={workspace.data.preferences.weekStart} dayStarts={DAY_STARTS} disabled={busy} onchange={changeDays} />

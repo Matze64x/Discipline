@@ -19,7 +19,7 @@
 		addMonths,
 		dayCell,
 		dayMarks,
-		dayShare,
+		daySlots,
 		entryOn,
 		isActiveOn,
 		isSettled,
@@ -37,7 +37,7 @@
 	} from '../core';
 	import AmountDialog from './AmountDialog.svelte';
 	import { clock } from './clock.svelte';
-	import DayStrip from './DayStrip.svelte';
+	import DayStrip, { type Ring } from './DayStrip.svelte';
 	import ProgressRing from './ProgressRing.svelte';
 	import { describeDayAmount, formatDate, formatMonth, formatShortDate, formatValue, withUnit } from './display';
 	import { formatShort } from './short-number';
@@ -111,10 +111,12 @@
 	 * A day's ring above: all habits' daily goals met, or how the focused habit did (its goal's share
 	 * done; a limit: what's left of its allowance; none on days it doesn't count or isn't due)
 	 */
-	function ring(day: CivilDate): { fill: number; text: string } | null {
+	function ring(day: CivilDate): Ring | null {
 		if (!focused) {
-			const { met, due } = dayShare(workspace.data, day, clock.today);
-			return due > 0 ? { fill: met / due, text: `${met} of ${due} done` } : null;
+			const slots = daySlots(workspace.data, day, clock.today);
+			const met = slots.filter((s) => s.met).length;
+			if (slots.length === 0) return null;
+			return { fill: met / slots.length, text: `${met} of ${slots.length} done`, slots: settings.ringColors ? slots : undefined };
 		}
 		const cell = dayCell(workspace.data, focused, day, clock.today);
 		if (cell.state === 'inactive' || cell.state === 'notDue') return null;

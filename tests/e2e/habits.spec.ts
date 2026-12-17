@@ -387,6 +387,42 @@ test('the days above: week or month, the week’s dots and the period bars', asy
 	await expect(page.getByRole('heading', { name: '23.11. – 29.11.' })).toBeVisible();
 });
 
+test('the days’ rings: a piece per daily goal in its habit’s color, or one color (Settings → Appearance, per device)', async ({ page }) => {
+	await open(page);
+	await addHabit(page, 'Meditate');
+	await addHabit(page, 'Stretch');
+	await keys(page, 'g', 't');
+	// Stretch done today, Meditate not
+	await dayRow(page, 'Stretch').locator('.mark').click();
+	const ring = page.getByRole('group', { name: 'Days' }).getByRole('button', { name: /^Mon 23\.11\./ });
+	await expect(ring).toHaveAccessibleName('Mon 23.11., 1 of 2 done');
+	const colors = await page.evaluate(() => (window as unknown as { __disciplineTest: { workspace: { data: { habits: { color: string }[] } } } }).__disciplineTest.workspace.data.habits.map((h) => h.color));
+	const strokes = () => ring.locator('circle').evaluateAll((all) => all.map((c) => [c.getAttribute('class')!.split(' ')[0], getComputedStyle(c).stroke]));
+	const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+	const grayRgb = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('span'));
+		probe.style.color = 'var(--border)';
+		const color = getComputedStyle(probe).color;
+		probe.remove();
+		return color;
+	});
+	// (in the habits' order: Meditate's piece first, gray; Stretch's in its color)
+	expect(await strokes()).toEqual([
+		['piece', grayRgb],
+		['piece', rgb(colors[1]!)],
+	]);
+
+	const settings = await openSettings(page, 'Appearance');
+	await settings.getByLabel('Day rings').selectOption('One color');
+	await settings.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(settings).toBeHidden();
+	expect((await strokes()).map(([kind]) => kind)).toEqual(['track', 'done']);
+	await page.reload();
+	await waitForApp(page);
+	expect((await strokes()).map(([kind]) => kind)).toEqual(['track', 'done']);
+	await expect((await openSettings(page, 'Appearance')).getByLabel('Day rings')).toHaveValue('one');
+});
+
 test('a double click is two clicks, never the amount dialog', async ({ page }) => {
 	await open(page);
 	await addHabit(page, 'Read', async (dialog) => {

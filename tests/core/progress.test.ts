@@ -4,6 +4,7 @@ import {
 	daysLeft,
 	dayMarks,
 	dayShare,
+	daySlots,
 	timeShare,
 	EMPTY_DATA,
 	entriesBetween,
@@ -131,6 +132,21 @@ describe('the week at a glance', () => {
 		expect(dayShare(data, day('2026-11-02'), day('2026-11-20'))).toEqual({ met: 1, due: 1 });
 		expect(dayShare(data, day('2026-11-03'), day('2026-11-20'))).toEqual({ met: 0, due: 1 });
 		expect(dayShare(data, day('2026-11-07'), day('2026-11-20'))).toEqual({ met: 0, due: 0 });
+	});
+
+	it('lists the daily goals of a day in the habits’ order, with their colors', () => {
+		const read = make(READ);
+		const write = addHabit(read.data, { ...READ, name: 'Write', color: '#ffbe0b' }, T);
+		const walk = addHabit(write.data, { ...RUN, name: 'Walk', goal: { period: 'day', days: [1, 2, 3, 4, 5, 6, 7], aim: 'build', target: 1 } }, T);
+		let data = walk.data;
+		data = setEntry(data, write.id, day('2026-11-02'), 30, T);
+		expect(daySlots(data, day('2026-11-02'), day('2026-11-20'))).toEqual([
+			{ id: read.id, color: '#3a86ff', met: false },
+			{ id: write.id, color: '#ffbe0b', met: true },
+			{ id: walk.id, color: '#ff006e', met: false },
+		]);
+		// (a weekend: only Walk is due)
+		expect(daySlots(data, day('2026-11-07'), day('2026-11-20'))).toEqual([{ id: walk.id, color: '#ff006e', met: false }]);
 	});
 });
 

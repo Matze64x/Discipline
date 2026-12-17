@@ -1,8 +1,21 @@
 <!--
 	The days above Today's habits: a week, or a whole month (a calendar). Each day can show a ring
 	(how many daily goals were met, or how a focused habit did); a tap picks the day. Days after
-	today can't be picked.
+	today can't be picked. With `slots`, the ring is cut into one piece per daily goal, in the
+	habits' order (a habit keeps its place from day to day): a met one in its habit's color, the
+	rest gray; with more than `MAX_SLOTS` the pieces would be too short, and the ring fills as usual.
 -->
+<script lang="ts" module>
+	export interface Ring {
+		/** How full, 0…1 */
+		fill: number;
+		/** What it says, e.g. "2 of 3 done" */
+		text: string;
+		/** The daily goals, each in its habit's color when met (undefined: one color, `fill`) */
+		slots?: readonly { color: string; met: boolean }[] | undefined;
+	}
+</script>
+
 <script lang="ts">
 	import { dateParts, weekday, type CivilDate, type Weekday } from '../core';
 	import { formatShortDate, weekdayName } from './display';
@@ -22,8 +35,8 @@
 		weekdays: readonly Weekday[];
 		selected: CivilDate;
 		today: CivilDate;
-		/** A day's ring: how full (0…1) and what it says, e.g. "2 of 3 done" (null: none) */
-		ring: (day: CivilDate) => { fill: number; text: string } | null;
+		/** A day's ring (null: none) */
+		ring: (day: CivilDate) => Ring | null;
 		/** The rings' color (null: the accent color) */
 		color?: string | null;
 		onselect: (day: CivilDate) => void;
@@ -31,6 +44,15 @@
 
 	const RADIUS = 16;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+	const MAX_SLOTS = 12;
+	/** The space taken off each piece: the gap seen between two, plus the round caps (the line's width) */
+	const CUT = 2.5 + 3;
+
+	/** A ring's pieces: where each starts and how long it is, in the circle's length */
+	function pieces(slots: readonly { color: string; met: boolean }[]) {
+		const length = CIRCUMFERENCE / slots.length;
+		return slots.map((slot, i) => ({ ...slot, start: i * length + CUT / 2, length: length - CUT }));
+	}
 </script>
 
 <div class="strip" role="group" aria-label="Days" style:--ring={color ?? 'var(--accent)'}>
@@ -54,9 +76,23 @@
 				onclick={() => onselect(day)}
 			>
 				<svg viewBox="0 0 40 40" aria-hidden="true">
-					{#if r}
+					{#if r?.slots && r.slots.length > 1 && r.slots.length <= MAX_SLOTS}
+						{#each pieces(r.slots) as piece, p (p)}
+							<circle
+								class="piece"
+								cx="20"
+								cy="20"
+								r={RADIUS}
+								style:stroke={piece.met ? piece.color : 'var(--border)'}
+								stroke-dasharray={`${piece.length} ${CIRCUMFERENCE}`}
+								stroke-dashoffset={-piece.start}
+							/>
+						{/each}
+					{:else if r}
 						<circle class="track" cx="20" cy="20" r={RADIUS} />
-						{#if r.fill > 0}
+						{#if r.slots?.length === 1 && r.slots[0]!.met}
+							<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} />
+						{:else if r.fill > 0}
 							<circle class="done" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
 						{/if}
 					{/if}
@@ -116,6 +152,9 @@
 	}
 	.done {
 		stroke: var(--ring);
+		stroke-linecap: round;
+	}
+	.piece {
 		stroke-linecap: round;
 	}
 	.number {

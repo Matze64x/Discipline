@@ -126,19 +126,23 @@ export function timeShare(period: Pick<Progress, 'from' | 'to'>, today: CivilDat
 }
 
 /**
- * How many of the daily goals due on `date` were met (habits with weekly or monthly goals aside).
- * A limit still kept on `today` doesn't count yet (it can still break); one to build does (as not met).
+ * The daily goals due on `date`, in the habits' order, each with its habit's color and whether it
+ * was met (habits with weekly or monthly goals aside). A limit still kept on `today` isn't one yet
+ * (it can still break); one to build is (as not met).
  */
-export function dayShare(data: DisciplineData, date: CivilDate, today: CivilDate): { met: number; due: number } {
-	let [met, due] = [0, 0];
-	for (const habit of data.habits) {
+export function daySlots(data: DisciplineData, date: CivilDate, today: CivilDate): { id: Id; color: string; met: boolean }[] {
+	return data.habits.flatMap((habit) => {
 		const progress = progressOn(data, habit, date, 1);
-		if (!progress || progress.goal.period !== 'day' || !progress.due) continue;
-		if (progress.goal.aim === 'limit' && !isSettled(progress, today)) continue;
-		due++;
-		if (progress.met) met++;
-	}
-	return { met, due };
+		if (!progress || progress.goal.period !== 'day' || !progress.due) return [];
+		if (progress.goal.aim === 'limit' && !isSettled(progress, today)) return [];
+		return [{ id: habit.id, color: habit.color, met: progress.met }];
+	});
+}
+
+/** How many of the daily goals due on `date` were met (see `daySlots`) */
+export function dayShare(data: DisciplineData, date: CivilDate, today: CivilDate): { met: number; due: number } {
+	const slots = daySlots(data, date, today);
+	return { met: slots.filter((s) => s.met).length, due: slots.length };
 }
 
 /** What's still missing to meet the goal in the period (0 when met) */

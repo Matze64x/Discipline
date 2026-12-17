@@ -15,13 +15,15 @@ interface Values {
 	dateStyle: DateStyle;
 	/** Today: the whole month shown above the habits (else the week) */
 	showMonth: boolean;
+	/** Today: the days' rings show each met daily goal in its habit's color (else one color) */
+	ringColors: boolean;
 	/** Installed web app: new versions automatically, or only when the user taps "Update" */
 	updates: 'auto' | 'ask';
 	/** Desktop app: the file the data is backed up to, or null for none */
 	backupPath: string | null;
 }
 
-const DEFAULTS: Values = { theme: 'auto', dateStyle: 'DD.MM.YYYY', showMonth: false, updates: 'auto', backupPath: null };
+const DEFAULTS: Values = { theme: 'auto', dateStyle: 'DD.MM.YYYY', showMonth: false, ringColors: true, updates: 'auto', backupPath: null };
 
 function load(): Values {
 	try {
@@ -30,6 +32,7 @@ function load(): Values {
 			theme: isThemeChoice(raw.theme) ? raw.theme : DEFAULTS.theme,
 			dateStyle: DATE_STYLES.includes(raw.dateStyle as DateStyle) ? raw.dateStyle! : DEFAULTS.dateStyle,
 			showMonth: raw.showMonth === true,
+			ringColors: raw.ringColors !== false,
 			updates: raw.updates === 'ask' ? 'ask' : 'auto',
 			backupPath: typeof raw.backupPath === 'string' && raw.backupPath !== '' ? raw.backupPath : null,
 		};
@@ -64,6 +67,13 @@ class Settings {
 	}
 	set showMonth(showMonth: boolean) {
 		this.#set({ showMonth });
+	}
+
+	get ringColors(): boolean {
+		return this.#values.ringColors;
+	}
+	set ringColors(ringColors: boolean) {
+		this.#set({ ringColors });
 	}
 
 	get updates(): 'auto' | 'ask' {
