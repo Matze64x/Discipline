@@ -126,16 +126,18 @@ export function timeShare(period: Pick<Progress, 'from' | 'to'>, today: CivilDat
 }
 
 /**
- * The daily goals due on `date`, in the habits' order, each with its habit's color and whether it
- * was met (habits with weekly or monthly goals aside). A limit still kept on `today` isn't one yet
- * (it can still break); one to build is (as not met).
+ * The daily goals due on `date`, in the habits' order, each with its habit's color, whether it was
+ * met and how far it got (0…1: a goal to build its share done, e.g. 7 of 8; a limit 1 when kept, else 0)
+ * (habits with weekly or monthly goals aside). A limit still kept on `today` isn't one yet (it can
+ * still break); one to build is (as not met).
  */
-export function daySlots(data: DisciplineData, date: CivilDate, today: CivilDate): { id: Id; color: string; met: boolean }[] {
+export function daySlots(data: DisciplineData, date: CivilDate, today: CivilDate): { id: Id; color: string; met: boolean; fill: number }[] {
 	return data.habits.flatMap((habit) => {
 		const progress = progressOn(data, habit, date, 1);
 		if (!progress || progress.goal.period !== 'day' || !progress.due) return [];
 		if (progress.goal.aim === 'limit' && !isSettled(progress, today)) return [];
-		return [{ id: habit.id, color: habit.color, met: progress.met }];
+		const fill = progress.met ? 1 : progress.goal.aim === 'build' && progress.target > 0 ? Math.min(1, progress.done / progress.target) : 0;
+		return [{ id: habit.id, color: habit.color, met: progress.met, fill }];
 	});
 }
 

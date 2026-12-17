@@ -391,13 +391,22 @@ test('the days’ rings: a piece per daily goal in its habit’s color, or one c
 	await open(page);
 	await addHabit(page, 'Meditate');
 	await addHabit(page, 'Stretch');
+	await addHabit(page, 'Water', async (dialog) => {
+		await dialog.getByText('Amount', { exact: true }).click();
+		await dialog.getByLabel('Goal', { exact: true }).fill('8');
+	});
 	await keys(page, 'g', 't');
-	// Stretch done today, Meditate not
+	// Stretch done today, Meditate not, Water 6 of 8
 	await dayRow(page, 'Stretch').locator('.mark').click();
+	await dayRow(page, 'Water').click();
+	await keys(page, '6', 'Enter');
+	await expect(dayRow(page, 'Water')).toContainText('6 / 8');
+	// (the row's click focused Water: all habits again)
+	await page.keyboard.press('Escape');
 	const ring = page.getByRole('group', { name: 'Days' }).getByRole('button', { name: /^Mon 23\.11\./ });
-	await expect(ring).toHaveAccessibleName('Mon 23.11., 1 of 2 done');
+	await expect(ring).toHaveAccessibleName('Mon 23.11., 1 of 3 done');
 	const colors = await page.evaluate(() => (window as unknown as { __disciplineTest: { workspace: { data: { habits: { color: string }[] } } } }).__disciplineTest.workspace.data.habits.map((h) => h.color));
-	const strokes = () => ring.locator('circle').evaluateAll((all) => all.map((c) => [c.getAttribute('class')!.split(' ')[0], getComputedStyle(c).stroke]));
+	const strokes = () => ring.locator('circle').evaluateAll((all) => all.map((c) => [c.getAttribute('class')!.replace(/ ?svelte-\S+/, ''), getComputedStyle(c).stroke]));
 	const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 	const grayRgb = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('span'));
@@ -406,11 +415,17 @@ test('the days’ rings: a piece per daily goal in its habit’s color, or one c
 		probe.remove();
 		return color;
 	});
-	// (in the habits' order: Meditate's piece first, gray; Stretch's in its color)
+	// (in the habits' order: Meditate's piece first, gray; Stretch's in its color over its gray)
 	expect(await strokes()).toEqual([
-		['piece', grayRgb],
+		['piece track', grayRgb],
+		['piece track', grayRgb],
 		['piece', rgb(colors[1]!)],
+		['piece track', grayRgb],
+		['piece', rgb(colors[2]!)],
 	]);
+	// (Water's piece is a progress bar: 6 of 8 of its length)
+	const [track, bar] = await ring.locator('circle').evaluateAll((all) => all.slice(3).map((c) => parseFloat(c.getAttribute('stroke-dasharray')!)));
+	expect(bar! / track!).toBeCloseTo(0.75);
 
 	const settings = await openSettings(page, 'Appearance');
 	await settings.getByLabel('Day rings').selectOption('One color');

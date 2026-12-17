@@ -140,13 +140,25 @@ describe('the week at a glance', () => {
 		const walk = addHabit(write.data, { ...RUN, name: 'Walk', goal: { period: 'day', days: [1, 2, 3, 4, 5, 6, 7], aim: 'build', target: 1 } }, T);
 		let data = walk.data;
 		data = setEntry(data, write.id, day('2026-11-02'), 30, T);
+		// (partly done: its share, as a progress bar)
+		data = setEntry(data, read.id, day('2026-11-02'), 21, T);
 		expect(daySlots(data, day('2026-11-02'), day('2026-11-20'))).toEqual([
-			{ id: read.id, color: '#3a86ff', met: false },
-			{ id: write.id, color: '#ffbe0b', met: true },
-			{ id: walk.id, color: '#ff006e', met: false },
+			{ id: read.id, color: '#3a86ff', met: false, fill: 0.7 },
+			{ id: write.id, color: '#ffbe0b', met: true, fill: 1 },
+			{ id: walk.id, color: '#ff006e', met: false, fill: 0 },
 		]);
 		// (a weekend: only Walk is due)
-		expect(daySlots(data, day('2026-11-07'), day('2026-11-20'))).toEqual([{ id: walk.id, color: '#ff006e', met: false }]);
+		expect(daySlots(data, day('2026-11-07'), day('2026-11-20'))).toEqual([{ id: walk.id, color: '#ff006e', met: false, fill: 0 }]);
+	});
+
+	it('a day’s limit fills its piece while kept, not at all once broken; more than the goal stays full', () => {
+		const coffee = make({ ...READ, name: 'Coffee', unit: 'cups', goal: { period: 'day', days: [1, 2, 3, 4, 5, 6, 7], aim: 'limit', target: 2 } });
+		let data = setEntry(coffee.data, coffee.id, day('2026-11-02'), 1, T);
+		data = setEntry(data, coffee.id, day('2026-11-03'), 3, T);
+		const read = addHabit(data, READ, T);
+		data = setEntry(read.data, read.id, day('2026-11-02'), 45, T);
+		expect(daySlots(data, day('2026-11-02'), day('2026-11-20')).map((s) => s.fill)).toEqual([1, 1]);
+		expect(daySlots(data, day('2026-11-03'), day('2026-11-20')).map((s) => s.fill)).toEqual([0, 0]);
 	});
 });
 

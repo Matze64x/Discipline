@@ -116,7 +116,9 @@
 			const slots = daySlots(workspace.data, day, clock.today);
 			const met = slots.filter((s) => s.met).length;
 			if (slots.length === 0) return null;
-			return { fill: met / slots.length, text: `${met} of ${slots.length} done`, slots: settings.ringColors ? slots : undefined };
+			// (partly done goals count with their share, e.g. 7 of 8 times)
+			const fill = slots.reduce((sum, s) => sum + s.fill, 0) / slots.length;
+			return { fill, text: `${met} of ${slots.length} done`, slots: settings.ringColors ? slots : undefined };
 		}
 		const cell = dayCell(workspace.data, focused, day, clock.today);
 		if (cell.state === 'inactive' || cell.state === 'notDue') return null;

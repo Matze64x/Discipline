@@ -2,8 +2,8 @@
 	The days above Today's habits: a week, or a whole month (a calendar). Each day can show a ring
 	(how many daily goals were met, or how a focused habit did); a tap picks the day. Days after
 	today can't be picked. With `slots`, the ring is cut into one piece per daily goal, in the
-	habits' order (a habit keeps its place from day to day): a met one in its habit's color, the
-	rest gray; with more than `MAX_SLOTS` the pieces would be too short, and the ring fills as usual.
+	habits' order (a habit keeps its place from day to day), filled in its habit's color as far as
+	the goal got (a progress bar: 7 of 8 shows), the rest gray; with more than `MAX_SLOTS` the pieces would be too short, and the ring fills as usual.
 -->
 <script lang="ts" module>
 	export interface Ring {
@@ -11,8 +11,8 @@
 		fill: number;
 		/** What it says, e.g. "2 of 3 done" */
 		text: string;
-		/** The daily goals, each in its habit's color when met (undefined: one color, `fill`) */
-		slots?: readonly { color: string; met: boolean }[] | undefined;
+		/** The daily goals, each filled (0…1) in its habit's color (undefined: one color, `fill`) */
+		slots?: readonly { color: string; fill: number }[] | undefined;
 	}
 </script>
 
@@ -49,7 +49,7 @@
 	const CUT = 2.5 + 3;
 
 	/** A ring's pieces: where each starts and how long it is, in the circle's length */
-	function pieces(slots: readonly { color: string; met: boolean }[]) {
+	function pieces(slots: readonly { color: string; fill: number }[]) {
 		const length = CIRCUMFERENCE / slots.length;
 		return slots.map((slot, i) => ({ ...slot, start: i * length + CUT / 2, length: length - CUT }));
 	}
@@ -78,20 +78,23 @@
 				<svg viewBox="0 0 40 40" aria-hidden="true">
 					{#if r?.slots && r.slots.length > 1 && r.slots.length <= MAX_SLOTS}
 						{#each pieces(r.slots) as piece, p (p)}
-							<circle
-								class="piece"
-								cx="20"
-								cy="20"
-								r={RADIUS}
-								style:stroke={piece.met ? piece.color : 'var(--border)'}
-								stroke-dasharray={`${piece.length} ${CIRCUMFERENCE}`}
-								stroke-dashoffset={-piece.start}
-							/>
+							<circle class="piece track" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${piece.length} ${CIRCUMFERENCE}`} stroke-dashoffset={-piece.start} />
+							{#if piece.fill > 0}
+								<circle
+									class="piece"
+									cx="20"
+									cy="20"
+									r={RADIUS}
+									style:stroke={piece.color}
+									stroke-dasharray={`${piece.length * Math.min(1, piece.fill)} ${CIRCUMFERENCE}`}
+									stroke-dashoffset={-piece.start}
+								/>
+							{/if}
 						{/each}
 					{:else if r}
 						<circle class="track" cx="20" cy="20" r={RADIUS} />
-						{#if r.slots?.length === 1 && r.slots[0]!.met}
-							<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} />
+						{#if r.slots?.length === 1 && r.fill > 0}
+							<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
 						{:else if r.fill > 0}
 							<circle class="done" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
 						{/if}
