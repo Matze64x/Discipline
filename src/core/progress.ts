@@ -125,36 +125,45 @@ export function timeShare(period: Pick<Progress, 'from' | 'to'>, today: CivilDat
 	return (daysBetween(period.from, today) + 1) / (daysBetween(period.from, period.to) + 1);
 }
 
-/**
- * The daily goals due on `date`, in the habits' order, each with its habit's color, whether it was
- * met and how far it got (0…1: a goal to build its share done, e.g. 7 of 8; a limit what's left of
- * its allowance, as the habit's own rings show it, but never quite 0 while kept: used up shows a dot, broken nothing)
- * (habits with weekly or monthly goals aside). A limit still kept on `today` is `open`: it can still
- * break, so it isn't met yet (`dayShare` leaves it out); one to build counts at once (as not met).
- */
-export function daySlots(data: DisciplineData, date: CivilDate, today: CivilDate): { id: Id; color: string; met: boolean; open: boolean; fill: number }[] {
-	return data.habits.flatMap((habit) => {
+/** A daily goal on the days' rings above Today's habits (see `daySlots`) */
+export interface DaySlot {
+	readonly id: Id;
+	readonly color: string;
+	/** As the habit's own day marks: still open (today), done (met), or missed (a limit: broken) */
+	readonly state: Exclude<DayMark, 'off'>;
+	/** How far it got, 0…1, as the habit's own rings: a goal to build its share done (e.g. 7 of 8), a limit what's left of its allowance */
+	readonly fill: number;
+	/** Whether it counts in the day's "x of y done" yet: a limit still kept today doesn't (it can still break); one to build does (as not met) */
+	readonly counted: boolean;
+}
+
+/** The daily goals due on `date`, in the habits' order (habits with weekly or monthly goals aside) */
+export function daySlots(data: DisciplineData, date: CivilDate, today: CivilDate): DaySlot[] {
+	return data.habits.flatMap((habit): DaySlot[] => {
 		const progress = progressOn(data, habit, date, 1);
 		if (!progress || progress.goal.period !== 'day' || !progress.due) return [];
-		const open = progress.goal.aim === 'limit' && !isSettled(progress, today);
-		const fill = progress.goal.aim === 'limit' ? limitLeft(habit, progress) : progress.met ? 1 : progress.target > 0 ? Math.min(1, progress.done / progress.target) : 0;
-		return [{ id: habit.id, color: habit.color, met: progress.met && !open, open, fill }];
+		const limit = progress.goal.aim === 'limit';
+		const state = !isSettled(progress, today) ? 'open' : progress.met ? 'done' : 'missed';
+		// (a day's goal: `done` is the day's value, 1 for a yes/no habit done)
+		const fill = limit
+			? progress.done === 0
+				? 1
+				: habit.kind === 'amount' && progress.target > 0
+					? Math.max(0, 1 - progress.done / progress.target)
+					: 0
+			: progress.met
+				? 1
+				: progress.target > 0
+					? Math.min(1, progress.done / progress.target)
+					: 0;
+		return [{ id: habit.id, color: habit.color, state, fill, counted: !(limit && state === 'open') }];
 	});
 }
 
-/** A day's limit: what's left of its allowance (see `daySlots`) */
-function limitLeft(habit: Habit, progress: Progress): number {
-	if (!progress.met) return 0;
-	const left = progress.done === 0 ? 1 : habit.kind === 'amount' && progress.target > 0 ? Math.max(0, 1 - progress.done / progress.target) : 0;
-	return Math.max(left, LIMIT_KEPT);
-}
-/** A kept limit's least fill: a dot (an empty piece would look like a broken one) */
-const LIMIT_KEPT = 0.001;
-
 /** How many of the daily goals due on `date` were met (see `daySlots`) */
 export function dayShare(data: DisciplineData, date: CivilDate, today: CivilDate): { met: number; due: number } {
-	const slots = daySlots(data, date, today).filter((s) => !s.open);
-	return { met: slots.filter((s) => s.met).length, due: slots.length };
+	const slots = daySlots(data, date, today).filter((s) => s.counted);
+	return { met: slots.filter((s) => s.state === 'done').length, due: slots.length };
 }
 
 /** What's still missing to meet the goal in the period (0 when met) */

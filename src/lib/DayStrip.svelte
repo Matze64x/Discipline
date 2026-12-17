@@ -2,17 +2,27 @@
 	The days above Today's habits: a week, or a whole month (a calendar). Each day can show a ring
 	(how many daily goals were met, or how a focused habit did); a tap picks the day. Days after
 	today can't be picked. With `slots`, the ring is cut into one piece per daily goal, in the
-	habits' order (a habit keeps its place from day to day), filled in its habit's color as far as
-	the goal got (a progress bar: 7 of 8 shows), the rest gray; with more than `MAX_SLOTS` the pieces would be too short, and the ring fills as usual.
+	habits' order, drawn like the habit's own day rings on its card: the part done (a limit: what's
+	left of it) in the habit's color, the rest dimmed in it while the day is open or a limit was
+	kept, gray once missed or broken. With more than `MAX_SLOTS` the pieces would be too short, and
+	the ring fills in one color as usual.
 -->
 <script lang="ts" module>
+	export interface Slot {
+		color: string;
+		/** As the habit's day marks: open (today), done, missed (or broken) */
+		state: 'open' | 'done' | 'missed';
+		/** The part done (a limit: left), 0…1 */
+		fill: number;
+	}
+
 	export interface Ring {
 		/** How full, 0…1 */
 		fill: number;
 		/** What it says, e.g. "2 of 3 done" */
 		text: string;
-		/** The daily goals, each filled (0…1) in its habit's color (undefined: one color, `fill`) */
-		slots?: readonly { color: string; fill: number }[] | undefined;
+		/** The daily goals, each a piece in its habit's color (undefined: one color, `fill`) */
+		slots?: readonly Slot[] | undefined;
 	}
 </script>
 
@@ -48,8 +58,9 @@
 	/** The space taken off each piece: the gap seen between two, plus the round caps (the line's width) */
 	const CUT = 2.5 + 3;
 
-	/** A ring's pieces: where each starts and how long it is, in the circle's length */
-	function pieces(slots: readonly { color: string; fill: number }[]) {
+	/** A ring's pieces: where each starts and how long it is, in the circle's length (one: the whole circle) */
+	function pieces(slots: readonly Slot[]) {
+		if (slots.length === 1) return [{ ...slots[0]!, start: 0, length: CIRCUMFERENCE }];
 		const length = CIRCUMFERENCE / slots.length;
 		return slots.map((slot, i) => ({ ...slot, start: i * length + CUT / 2, length: length - CUT }));
 	}
@@ -76,28 +87,18 @@
 				onclick={() => onselect(day)}
 			>
 				<svg viewBox="0 0 40 40" aria-hidden="true">
-					{#if r?.slots && r.slots.length > 1 && r.slots.length <= MAX_SLOTS}
+					{#if r?.slots && r.slots.length <= MAX_SLOTS}
 						{#each pieces(r.slots) as piece, p (p)}
-							<circle class="piece track" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${piece.length} ${CIRCUMFERENCE}`} stroke-dashoffset={-piece.start} />
-							{#if piece.fill > 0}
-								<circle
-									class="piece"
-									cx="20"
-									cy="20"
-									r={RADIUS}
-									style:stroke={piece.color}
-									stroke-dasharray={`${piece.length * Math.min(1, piece.fill)} ${CIRCUMFERENCE}`}
-									stroke-dashoffset={-piece.start}
-								/>
-							{/if}
+							<g style:--color={piece.color}>
+								<circle class="piece rest" class:missed={piece.state === 'missed'} cx="20" cy="20" r={RADIUS} stroke-dasharray={`${piece.length} ${CIRCUMFERENCE}`} stroke-dashoffset={-piece.start} />
+								{#if piece.fill > 0}
+									<circle class="piece part" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${piece.length * Math.min(1, piece.fill)} ${CIRCUMFERENCE}`} stroke-dashoffset={-piece.start} />
+								{/if}
+							</g>
 						{/each}
 					{:else if r}
 						<circle class="track" cx="20" cy="20" r={RADIUS} />
-						{#if r.slots?.length === 1}
-							{#if r.slots[0]!.fill > 0}
-								<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.slots[0]!.fill)} ${CIRCUMFERENCE}`} />
-							{/if}
-						{:else if r.fill > 0}
+						{#if r.fill > 0}
 							<circle class="done" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
 						{/if}
 					{/if}
@@ -159,8 +160,18 @@
 		stroke: var(--ring);
 		stroke-linecap: round;
 	}
+	/* (as the habit's day rings on its card) */
 	.piece {
 		stroke-linecap: round;
+	}
+	.part {
+		stroke: var(--color);
+	}
+	.rest {
+		stroke: color-mix(in srgb, var(--color) 30%, transparent);
+	}
+	.rest.missed {
+		stroke: color-mix(in srgb, var(--muted) 45%, transparent);
 	}
 	.number {
 		position: relative;

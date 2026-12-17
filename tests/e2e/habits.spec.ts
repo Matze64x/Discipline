@@ -407,25 +407,28 @@ test('the days’ rings: a piece per daily goal in its habit’s color, or one c
 	await expect(ring).toHaveAccessibleName('Mon 23.11., 1 of 3 done');
 	const colors = await page.evaluate(() => (window as unknown as { __disciplineTest: { workspace: { data: { habits: { color: string }[] } } } }).__disciplineTest.workspace.data.habits.map((h) => h.color));
 	const strokes = () => ring.locator('circle').evaluateAll((all) => all.map((c) => [c.getAttribute('class')!.replace(/ ?svelte-\S+/, ''), getComputedStyle(c).stroke]));
-	const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-	const grayRgb = await page.evaluate(() => {
-		const probe = document.body.appendChild(document.createElement('span'));
-		probe.style.color = 'var(--border)';
-		const color = getComputedStyle(probe).color;
-		probe.remove();
-		return color;
-	});
-	// (in the habits' order: Meditate's piece first, gray; Stretch's in its color over its gray)
+	/** What a CSS color comes out as here */
+	const computed = (css: string) =>
+		page.evaluate((css) => {
+			const probe = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+			probe.style.stroke = css;
+			const color = getComputedStyle(probe).stroke;
+			probe.remove();
+			return color;
+		}, css);
+	const dimmed = (color: string) => computed(`color-mix(in srgb, ${color} 30%, transparent)`);
+	// (in the habits' order, as their own rings today: the rest dimmed in the habit's color, the part done in it;
+	// Meditate nothing yet, Stretch done, Water 6 of 8)
 	expect(await strokes()).toEqual([
-		['piece track', grayRgb],
-		['piece track', grayRgb],
-		['piece', rgb(colors[1]!)],
-		['piece track', grayRgb],
-		['piece', rgb(colors[2]!)],
+		['piece rest', await dimmed(colors[0]!)],
+		['piece rest', await dimmed(colors[1]!)],
+		['piece part', await computed(colors[1]!)],
+		['piece rest', await dimmed(colors[2]!)],
+		['piece part', await computed(colors[2]!)],
 	]);
 	// (Water's piece is a progress bar: 6 of 8 of its length)
-	const [track, bar] = await ring.locator('circle').evaluateAll((all) => all.slice(3).map((c) => parseFloat(c.getAttribute('stroke-dasharray')!)));
-	expect(bar! / track!).toBeCloseTo(0.75);
+	const [rest, part] = await ring.locator('circle').evaluateAll((all) => all.slice(3).map((c) => parseFloat(c.getAttribute('stroke-dasharray')!)));
+	expect(part! / rest!).toBeCloseTo(0.75);
 
 	const settings = await openSettings(page, 'Appearance');
 	await settings.getByLabel('Day rings').selectOption('One color');

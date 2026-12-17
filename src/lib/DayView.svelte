@@ -114,12 +114,12 @@
 	function ring(day: CivilDate): Ring | null {
 		if (!focused) {
 			const slots = daySlots(workspace.data, day, clock.today);
-			// (a limit still kept today is shown, with what's left of it, but not counted yet: it can still break)
-			const counted = slots.filter((s) => !s.open);
-			const met = counted.filter((s) => s.met).length;
+			// (a limit still kept today is shown, as on its card, but not counted yet: it can still break)
+			const counted = slots.filter((s) => s.counted);
 			if (counted.length === 0 && (slots.length === 0 || !settings.ringColors)) return null;
+			const met = counted.filter((s) => s.state === 'done').length;
 			// (partly done goals count with their share, e.g. 7 of 8 times; a kept limit fully, however much is left)
-			const fill = counted.length === 0 ? 0 : counted.reduce((sum, s) => sum + (s.met ? 1 : s.fill), 0) / counted.length;
+			const fill = counted.length === 0 ? 0 : counted.reduce((sum, s) => sum + (s.state === 'done' ? 1 : s.fill), 0) / counted.length;
 			const open = slots.length - counted.length;
 			const text = [counted.length > 0 ? `${met} of ${counted.length} done` : '', open > 0 ? `${open} ${open === 1 ? 'limit' : 'limits'} kept so far` : ''].filter(Boolean).join(', ');
 			return { fill, text, slots: settings.ringColors ? slots : undefined };
