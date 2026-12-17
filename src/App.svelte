@@ -285,6 +285,8 @@
 	{#if updates.available && !updates.manual && settings.updates === 'ask' && !updateDismissed}
 		<NoticeMessage ondismiss={() => (updateDismissed = true)}>
 			New version available.
+			<!-- (e.g. its download hung: Keel gives up after a while, and Update can be tapped again) -->
+			{#if updates.failure}{updates.failure}{/if}
 			{#snippet actions()}
 				<button class="link" disabled={updates.busy} onclick={() => void updates.apply()}>{updates.updating ? 'Updating…' : 'Update'}</button>
 			{/snippet}

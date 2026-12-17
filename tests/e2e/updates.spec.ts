@@ -124,6 +124,25 @@ test('manual: Update tapped while the server still has the old service worker (j
 	expect(await runningVersion(page)).toBe('next');
 });
 
+test('manual: Update never stays at "Updating…" when the download hangs: it says so, and Update can be tapped again', async ({ page }) => {
+	test.setTimeout(150_000);
+	await openPublished(page);
+	const settings = await openSettings(page, 'App');
+	await settings.getByText('Manual', { exact: true }).click();
+	// the new service worker's download never answers (seen on phones: only a restart helped)
+	await page.request.get(`${server}/publish/next/stall`);
+	// (the app may notice the new version by itself first: the button then says Update)
+	await settings
+		.getByRole('button', { name: 'Check for updates' })
+		.click({ timeout: 2000 })
+		.catch(() => undefined);
+	await expect(settings).toContainText('New version available.');
+	await page.keyboard.press('Escape');
+	await updateNotice(page).getByRole('button', { name: 'Update' }).click();
+	await expect(page.getByText(/Can’t update/).first()).toBeVisible({ timeout: 90_000 });
+	await expect(updateNotice(page).getByRole('button', { name: 'Update' })).toBeEnabled();
+});
+
 test('automatic: a new version installs in the background and takes over when the app is hidden', async ({ page }) => {
 	await openPublished(page);
 	await publishNext(page);
