@@ -3,7 +3,7 @@
 	import DayView from './lib/DayView.svelte';
 	import HabitsView from './lib/HabitsView.svelte';
 	import StatsView from './lib/stats/StatsView.svelte';
-	import { AppHeader, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts, UndoImportNotice } from 'keel/ui';
+	import { AppHeader, errorMessage, NoticeMessage, Notices, notices, ShortcutHelp, shortcuts, UndoImportNotice, UpdateNotice } from 'keel/ui';
 	import ImportDialog from './lib/ImportDialog.svelte';
 	import SettingsDialog from './lib/SettingsDialog.svelte';
 	import { Workspace, type ImportCandidate } from './lib/workspace.svelte';
@@ -12,7 +12,7 @@
 	import { makeSync, SYNC_NAMES } from './lib/sync';
 	import { setPreferences, syncFormat } from './core';
 	import { clock } from './lib/clock.svelte';
-	import { forgetOldPreferences, oldPreferences, settings } from './lib/settings.svelte';
+	import { forgetOldPreferences, oldPreferences } from './lib/settings.svelte';
 	import { updates } from './lib/updates.svelte';
 	import { keelSettings } from './lib/keel-settings';
 	import { NoProfile } from 'keel/settings';
@@ -75,8 +75,6 @@
 		const stop = keelSettingsLoaded.then(() => updates.start(() => workspace.settled().then(() => workspace.flushBackup())));
 		return () => void stop.then((f) => f());
 	});
-	/** "New version available" was closed (until the next start) */
-	let updateDismissed = $state(false);
 
 	// "today" follows the data's day start (shared by all synced devices)
 	$effect(() => {
@@ -282,16 +280,7 @@
 	{#if workspace.backupError}
 		<NoticeMessage error ondismiss={() => (workspace.backupError = null)}>The backup file couldn't be written: {workspace.backupError} It's tried again with the next change.</NoticeMessage>
 	{/if}
-	{#if updates.available && !updates.manual && settings.updates === 'ask' && !updateDismissed}
-		<NoticeMessage ondismiss={() => (updateDismissed = true)}>
-			New version available.
-			<!-- (e.g. its download hung: Keel gives up after a while, and Update can be tapped again) -->
-			{#if updates.failure}{updates.failure}{/if}
-			{#snippet actions()}
-				<button class="link" disabled={updates.busy} onclick={() => void updates.apply()}>{updates.updating ? 'Updating…' : 'Update'}</button>
-			{/snippet}
-		</NoticeMessage>
-	{/if}
+	<UpdateNotice {updates} />
 </Notices>
 
 {#if shortcuts.helpOpen}
