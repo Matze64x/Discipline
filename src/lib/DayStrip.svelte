@@ -93,8 +93,10 @@
 						{/each}
 					{:else if r}
 						<circle class="track" cx="20" cy="20" r={RADIUS} />
-						{#if r.slots?.length === 1 && r.fill > 0}
-							<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
+						{#if r.slots?.length === 1}
+							{#if r.slots[0]!.fill > 0}
+								<circle class="done" cx="20" cy="20" r={RADIUS} style:stroke={r.slots[0]!.color} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.slots[0]!.fill)} ${CIRCUMFERENCE}`} />
+							{/if}
 						{:else if r.fill > 0}
 							<circle class="done" cx="20" cy="20" r={RADIUS} stroke-dasharray={`${CIRCUMFERENCE * Math.min(1, r.fill)} ${CIRCUMFERENCE}`} />
 						{/if}

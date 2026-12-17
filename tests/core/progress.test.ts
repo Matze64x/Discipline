@@ -143,22 +143,26 @@ describe('the week at a glance', () => {
 		// (partly done: its share, as a progress bar)
 		data = setEntry(data, read.id, day('2026-11-02'), 21, T);
 		expect(daySlots(data, day('2026-11-02'), day('2026-11-20'))).toEqual([
-			{ id: read.id, color: '#3a86ff', met: false, fill: 0.7 },
-			{ id: write.id, color: '#ffbe0b', met: true, fill: 1 },
-			{ id: walk.id, color: '#ff006e', met: false, fill: 0 },
+			{ id: read.id, color: '#3a86ff', met: false, open: false, fill: 0.7 },
+			{ id: write.id, color: '#ffbe0b', met: true, open: false, fill: 1 },
+			{ id: walk.id, color: '#ff006e', met: false, open: false, fill: 0 },
 		]);
 		// (a weekend: only Walk is due)
-		expect(daySlots(data, day('2026-11-07'), day('2026-11-20'))).toEqual([{ id: walk.id, color: '#ff006e', met: false, fill: 0 }]);
+		expect(daySlots(data, day('2026-11-07'), day('2026-11-20'))).toEqual([{ id: walk.id, color: '#ff006e', met: false, open: false, fill: 0 }]);
 	});
 
-	it('a day’s limit fills its piece while kept, not at all once broken; more than the goal stays full', () => {
-		const coffee = make({ ...READ, name: 'Coffee', unit: 'cups', goal: { period: 'day', days: [1, 2, 3, 4, 5, 6, 7], aim: 'limit', target: 2 } });
+	it('a day’s limit fills its piece with what’s left of its allowance (used up: a dot; broken: nothing); more than a goal stays full', () => {
+		const coffee = make({ ...READ, name: 'Coffee', unit: 'cups', goal: { period: 'day', days: [1, 2, 3, 4, 5, 6, 7], aim: 'limit', target: 4 } });
 		let data = setEntry(coffee.data, coffee.id, day('2026-11-02'), 1, T);
-		data = setEntry(data, coffee.id, day('2026-11-03'), 3, T);
+		data = setEntry(data, coffee.id, day('2026-11-03'), 5, T);
+		data = setEntry(data, coffee.id, day('2026-11-04'), 4, T);
 		const read = addHabit(data, READ, T);
 		data = setEntry(read.data, read.id, day('2026-11-02'), 45, T);
-		expect(daySlots(data, day('2026-11-02'), day('2026-11-20')).map((s) => s.fill)).toEqual([1, 1]);
-		expect(daySlots(data, day('2026-11-03'), day('2026-11-20')).map((s) => s.fill)).toEqual([0, 0]);
+		const fills = (d: string) => daySlots(data, day(d), day('2026-11-20')).map((s) => s.fill);
+		expect(fills('2026-11-02')).toEqual([0.75, 1]);
+		expect(fills('2026-11-03')).toEqual([0, 0]);
+		expect(fills('2026-11-04')).toEqual([0.001, 0]);
+		expect(fills('2026-11-05')).toEqual([1, 0]);
 	});
 });
 
@@ -213,5 +217,15 @@ describe('limits', () => {
 		expect(dayShare(data, day('2026-11-04'), today)).toEqual({ met: 1, due: 1 });
 		data = toggleCheck(data, id, today, T);
 		expect(dayShare(data, today, today)).toEqual({ met: 0, due: 1 });
+	});
+
+	it('the day ring’s pieces: a limit kept today is there already (open, with what’s left), not counted', () => {
+		const coffee = make({ ...COFFEE, goal: { ...COFFEE.goal, target: 4 } as HabitDraft['goal'] });
+		const today = day('2026-11-05');
+		let data = setEntry(coffee.data, coffee.id, today, 1, T);
+		expect(daySlots(data, today, today)).toEqual([{ id: coffee.id, color: '#3a86ff', met: false, open: true, fill: 0.75 }]);
+		expect(dayShare(data, today, today)).toEqual({ met: 0, due: 0 });
+		data = setEntry(data, coffee.id, today, 5, T);
+		expect(daySlots(data, today, today)).toEqual([{ id: coffee.id, color: '#3a86ff', met: false, open: false, fill: 0 }]);
 	});
 });

@@ -114,11 +114,15 @@
 	function ring(day: CivilDate): Ring | null {
 		if (!focused) {
 			const slots = daySlots(workspace.data, day, clock.today);
-			const met = slots.filter((s) => s.met).length;
-			if (slots.length === 0) return null;
-			// (partly done goals count with their share, e.g. 7 of 8 times)
-			const fill = slots.reduce((sum, s) => sum + s.fill, 0) / slots.length;
-			return { fill, text: `${met} of ${slots.length} done`, slots: settings.ringColors ? slots : undefined };
+			// (a limit still kept today is shown, with what's left of it, but not counted yet: it can still break)
+			const counted = slots.filter((s) => !s.open);
+			const met = counted.filter((s) => s.met).length;
+			if (counted.length === 0 && (slots.length === 0 || !settings.ringColors)) return null;
+			// (partly done goals count with their share, e.g. 7 of 8 times; a kept limit fully, however much is left)
+			const fill = counted.length === 0 ? 0 : counted.reduce((sum, s) => sum + (s.met ? 1 : s.fill), 0) / counted.length;
+			const open = slots.length - counted.length;
+			const text = [counted.length > 0 ? `${met} of ${counted.length} done` : '', open > 0 ? `${open} ${open === 1 ? 'limit' : 'limits'} kept so far` : ''].filter(Boolean).join(', ');
+			return { fill, text, slots: settings.ringColors ? slots : undefined };
 		}
 		const cell = dayCell(workspace.data, focused, day, clock.today);
 		if (cell.state === 'inactive' || cell.state === 'notDue') return null;
