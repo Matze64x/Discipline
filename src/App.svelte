@@ -45,6 +45,8 @@
 	// production builds)
 	if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __disciplineTest: { workspace, SyncManager, notices, sync, format: syncFormat, names: SYNC_NAMES, log } });
 	let loadError = $state<string | null>(null);
+	/** The top bar's height: Today's calendar sticks right below it */
+	let headerHeight = $state(0);
 	// Keel's settings (desktop: keel-settings.json) first: the workspace and the updates read them
 	// when they start (never throws)
 	const keelSettingsLoaded = keelSettings.load();
@@ -224,6 +226,7 @@
 <input type="file" accept=".json,application/json,text/plain" hidden bind:this={fileInput} onchange={onFileChosen} />
 
 <AppHeader
+	bind:height={headerHeight}
 	title="Discipline"
 	tabs={SECTIONS}
 	current={section}
@@ -235,7 +238,7 @@
 	{#snippet tools()}<SyncSwitch {sync} />{/snippet}
 </AppHeader>
 
-<main>
+<main style:--header-height={`${headerHeight}px`}>
 	{#if loadError}
 		<p class="notice error" role="alert">Your data can't be loaded: {loadError}{workspace.unreadable ? ' To start over, clear it in Settings.' : ''}</p>
 	{:else if workspace.ready && !workspace.hasProfile}

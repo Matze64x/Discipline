@@ -505,3 +505,34 @@ test('a week’s dots stay together, evenly spaced (today’s once jumped to the
 	await expect(shownDay(page)).toHaveAccessibleName(/^Wed 25\.11\./);
 	await expect(dayRow(page, 'Meditate')).not.toContainText('(its days shown above)');
 });
+
+test('the calendar stays below the top bar while the habits scroll, unless it would leave them too little room', async ({ page }) => {
+	await page.setViewportSize({ width: 900, height: 560 });
+	await open(page);
+	for (const name of ['Ant', 'Bee', 'Cat', 'Dog', 'Elk', 'Fox', 'Gnu']) await addHabit(page, name);
+	await keys(page, 'g', 't');
+	await expect(dayList(page)).toBeFocused();
+	const calendar = page.locator('.calendar');
+	const header = page.locator('header').first();
+	const bottom = async (l: Locator) => (await l.boundingBox())!.y + (await l.boundingBox())!.height;
+	const top = async (l: Locator) => (await l.boundingBox())!.y;
+
+	// the last habit: the page scrolls, the calendar stays right below the bar
+	await keys(page, 'End');
+	await expect(dayRow(page, 'Gnu')).toBeInViewport();
+	expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+	expect(await top(calendar)).toBeCloseTo(await bottom(header), 0);
+	await expect(page.getByRole('button', { name: 'Mon 23.11.', exact: false }).first()).toBeInViewport();
+
+	// back up a row at a time: the selected one shows below the calendar, not under it
+	for (const name of ['Fox', 'Elk', 'Dog', 'Cat', 'Bee', 'Ant']) {
+		await keys(page, 'ArrowUp');
+		await expect(dayRow(page, name)).toHaveAttribute('aria-selected', 'true');
+		await expect.poll(async () => (await top(dayRow(page, name))) >= (await bottom(calendar)) - 1).toBe(true);
+	}
+
+	// the month is too tall to stay: it scrolls away with the habits
+	await keys(page, 'm', 'End');
+	await expect(dayRow(page, 'Gnu')).toBeInViewport();
+	await expect.poll(async () => bottom(calendar)).toBeLessThan(await bottom(header) + 100);
+});

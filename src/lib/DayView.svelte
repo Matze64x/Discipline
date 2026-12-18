@@ -133,6 +133,14 @@
 	const selected = $derived(rows.find((r) => r.habit.id === selectedId));
 	let list: SelectableList<Row, Id>;
 	let listElement = $state<HTMLElement>();
+	// the calendar stays in place below the top bar while the habits scroll (user 2026-12-18), if it
+	// leaves them room: a month on a short screen (a phone held sideways) scrolls away with them
+	let calendar = $state<HTMLElement>();
+	let calendarHeight = $state(0);
+	let screenHeight = $state(0);
+	const pinned = $derived(calendarHeight <= screenHeight * 0.55);
+	/** Where the list's visible part starts: below the top bar, and below the calendar while it stays */
+	const listTop = () => Math.max(document.querySelector('header')?.getBoundingClientRect().bottom ?? 0, pinned ? (calendar?.getBoundingClientRect().bottom ?? 0) : 0);
 	/** The amount dialog: for which habit and day, with the key that opened it (if typed) */
 	let entering = $state.raw<{ habit: Habit; date: CivilDate; value: number | null; typed: string | null; adding: boolean } | null>(null);
 
@@ -258,7 +266,8 @@
 </script>
 
 <!-- (on wide screens the days stay together; a swipe pages like ‹ ›, never past today, and only the days follow the finger) -->
-<div class="calendar" use:swipe={{ go: page, can: (by) => by < 0 || !isToday, moves: '[role=group]' }}>
+<svelte:window bind:innerHeight={screenHeight} />
+<div class="calendar" class:pinned bind:this={calendar} bind:offsetHeight={calendarHeight} use:swipe={{ go: page, can: (by) => by < 0 || !isToday, moves: '[role=group]' }}>
 <div class="toolbar">
 	<button class="nav" aria-label={settings.showMonth ? 'The month before' : 'The week before'} title="Shift+←" onclick={() => page(-1)}>‹</button>
 	<h2>{settings.showMonth ? formatMonth(date, { month: 'short', year: 'numeric' }) : weekRange}</h2>
@@ -286,6 +295,7 @@
 	items={rows}
 	key={(r) => r.habit.id}
 	label="Habits of the day"
+	topInset={listTop}
 	{active}
 	group="Day"
 	itemName="habit"
@@ -534,6 +544,13 @@
 		width: calc((100% - 4px) * var(--done));
 		border-radius: 0.25rem;
 		background: var(--color);
+	}
+	.calendar.pinned {
+		position: sticky;
+		top: var(--header-height, 0px);
+		z-index: 1;
+		background: var(--bg);
+		padding-bottom: 0.25rem;
 	}
 	.focus-chip {
 		display: block;
